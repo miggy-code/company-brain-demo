@@ -10,3 +10,5 @@ tests
 **/.mypy_cache
 **/.pytest_cache
 **/.ruff_cache
+# The Keycloak realm is local only (test passwords); the backend image never needs it.
+businesses/*/keycloak

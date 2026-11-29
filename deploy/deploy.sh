@@ -72,12 +72,17 @@ deploy() {
 verify() {
   backend="$(gcloud run services describe "$SERVICE" --project "$GCP_PROJECT" --region "$GCP_REGION" --format 'value(status.url)')"
   echo "backend: $backend"
-  curl -fsS "$backend/api/health"; echo
+  health="$(curl -fsS "$backend/api/health")"
+  echo "$health"
   echo "CORS for the page:"
   curl -fsS -o /dev/null -D - -X OPTIONS "$backend/api/ask" \
     -H "Origin: $origin" -H "Access-Control-Request-Method: POST" \
     -H "Access-Control-Request-Headers: content-type" | grep -i '^access-control-allow-origin'
   echo "page: $(curl -fsS -o /dev/null -w '%{http_code}' "$origin")"
+  case "$health" in
+    *'"model":"mock"'*) ;;
+    *) echo "The limit probe below asks 17 questions; it runs only against the mock model."; return 0 ;;
+  esac
   echo "Limits behind Cloud Run's proxy: 17 one-persona asks with forged X-Forwarded-For values;"
   echo "the 17th must get 429 (if it does not, --trusted-proxies is wrong for this host)."
   for n in $(seq 1 17); do
