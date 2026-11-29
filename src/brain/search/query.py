@@ -173,6 +173,12 @@ class Searcher:
         """The index's embedder, for writing items that queries must match."""
         return self._embedder
 
+    def warm(self) -> None:
+        """Load both models now (the BGE weights load on first use, seconds each), so a
+        long-running server's first visitor does not pay for it."""
+        self._embedder.embed_query("warm")
+        self._reranker.scores("warm", ["warm"])
+
     def search(
         self,
         audience: Audience,
