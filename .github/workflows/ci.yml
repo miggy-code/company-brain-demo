@@ -126,3 +126,67 @@ jobs:
           exit 1
       - name: Keycloak tests
         run: uv run pytest -m keycloak -v
+
+  # Unit 06: the persona demo page, then a browser smoke test against the real backend
+  # (`brain web`, fake models, mock model).
+  web:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: brain
+          POSTGRES_PASSWORD: brain-local-only
+          POSTGRES_DB: postgres
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd "pg_isready -U brain -d postgres"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      BRAIN_DATABASE_URL: postgresql://brain:brain-local-only@127.0.0.1:55432/postgres
+      NEXT_PUBLIC_BRAIN_API_URL: http://127.0.0.1:8000
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install
+        run: npm ci
+      - name: Lint, types, unit tests and build
+        run: |
+          npm run lint
+          npm run typecheck
+          npm test
+          npm run build
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.27"
+      - name: Start the backend
+        working-directory: .
+        run: |
+          uv sync --locked
+          uv run brain business create casa-prado
+          uv run brain index casa-prado --models fake
+          nohup uv run brain web casa-prado --model mock --port 8000 > brain-web.log 2>&1 &
+          for _ in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:8000/api/health > /dev/null; then exit 0; fi
+            sleep 2
+          done
+          cat brain-web.log
+          exit 1
+      - name: Browser smoke test
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e
+      - name: Backend log
+        if: failure()
+        working-directory: .
+        run: cat brain-web.log

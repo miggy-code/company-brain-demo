@@ -1,0 +1,203 @@
+/** Every word the page shows, in Spanish and English. */
+
+import type { Lang } from "@/lib/api";
+
+export type { Lang };
+
+type Vars = Record<string, string | number>;
+
+const copy = {
+  es: {
+    banner:
+      "Datos sintéticos. Casa Prado, su gente, sus edificios y sus cifras son inventados para esta demostración.",
+    title: "Casa Prado · cerebro de empresa",
+    lede: "Haz una pregunta como varias personas de la empresa. Cada respuesta cita sus fuentes y usa solo lo que esa persona ya puede abrir.",
+    language: "English",
+    languageLabel: "Ver en inglés",
+    questionLabel: "Pregunta",
+    ask: "Preguntar",
+    asking: "Preguntando…",
+    suggested: "Prueba con",
+    askAs: "Preguntar como",
+    pickUpTo: "Elige de 1 a {n}.",
+    limits: "Cada visitante tiene {answers} respuestas cada 10 minutos.",
+    traceTitle: "Traza",
+    traceEmpty: "Las respuestas aparecen aquí, una persona a la vez, en una sola línea de tiempo.",
+    axis: "ms, sin contar tus pausas",
+    pending: "respondiendo…",
+    queued: "Otro visitante está usando la demo. Esperando turno…",
+    notFound: "No encontré eso en lo que {name} puede abrir.",
+    refused: "agentgate rechazó esta ejecución.",
+    budget: "Se agotó el presupuesto de modelo de hoy. Vuelve mañana.",
+    failed: "Esta respuesta falló.",
+    sources: "Fuentes",
+    more: "Ver respuesta completa",
+    less: "Ver menos",
+    updated: "actualizada {date}",
+    unshare: "Retirar a {name}",
+    unshareLabel: "Retirar el acceso de {name} a «{title}» y medir cuánto tarda el cerebro en olvidarlo",
+    unsharing: "Retirando acceso…",
+    revoked: "Acceso retirado: «{title}»",
+    lost: "Lo perdieron: {names}.",
+    forgotten: "Olvidado en {seconds}",
+    forgottenDetail:
+      "Desde el cambio hasta que el filtro de permisos dejó de mostrarlo a quienes lo perdieron. Aplicado en la base en {applied}. Límite {bound}.",
+    notForgotten: "No se confirmó dentro del límite de {bound}.",
+    after: "después de retirar",
+    stillSees: "{name} ya no ve «{title}». La nueva respuesta usa solo lo que aún puede abrir.",
+    superseded: "antes de retirar",
+    restored: "Acceso restituido ({items}), para que el próximo visitante empiece igual.",
+    busy: "La demo está ocupada. Intenta de nuevo en un minuto.",
+    itemNotFound: "Esa fuente ya no está disponible para esa persona.",
+    error: "Algo falló en el servidor. Intenta de nuevo.",
+    rateLimited: "Llegaste al límite de respuestas. Intenta de nuevo en {wait}.",
+    offline: "No se pudo contactar al backend de la demo.",
+    retry: "Reintentar",
+    loading: "Cargando personas…",
+    model: "Modelo: {model}",
+    modelMock: "simulado (cita las fuentes tal cual; sin gasto)",
+    modelLive: "DeepSeek, a través del proxy de agentgate",
+    howTitle: "Cómo funciona",
+    how: [
+      "Cada respuesta corre como esa persona: el backend firma una aserción de un solo uso y agentgate verifica la identidad antes de iniciar la ejecución.",
+      "La búsqueda se recorta al techo de permisos de la persona antes de que el modelo vea nada, y cada oración cita lo que usó.",
+      "Retirar publica un cambio de permisos en el feed de cambios; un worker lo aplica y la página mide cuándo deja de verse.",
+      "Después, los permisos vuelven a su estado original para el siguiente visitante.",
+    ],
+    source: "Código y pruebas",
+    seconds: "{n} s",
+    minutes: "{n} min",
+  },
+  en: {
+    banner:
+      "Synthetic data. Casa Prado, its people, buildings and figures are invented for this demo.",
+    title: "Casa Prado · company brain",
+    lede: "Ask one question as several people at the company. Each answer cites its sources and uses only what that person can already open.",
+    language: "Español",
+    languageLabel: "Ver en español",
+    questionLabel: "Question",
+    ask: "Ask",
+    asking: "Asking…",
+    suggested: "Try",
+    askAs: "Ask as",
+    pickUpTo: "Pick 1 to {n}.",
+    limits: "Each visitor gets {answers} answers every 10 minutes.",
+    traceTitle: "Trace",
+    traceEmpty: "Answers appear here one person at a time, on a single timeline.",
+    axis: "ms, your pauses left out",
+    pending: "answering…",
+    queued: "Another visitor is using the demo. Waiting for a turn…",
+    notFound: "I couldn't find that in what {name} can open.",
+    refused: "agentgate refused this run.",
+    budget: "Today's model budget is used up. Come back tomorrow.",
+    failed: "This answer failed.",
+    sources: "Sources",
+    more: "Show the whole answer",
+    less: "Show less",
+    updated: "updated {date}",
+    unshare: "Unshare from {name}",
+    unshareLabel: "Take {name}'s access to “{title}” away and time how long the brain takes to forget it",
+    unsharing: "Unsharing…",
+    revoked: "Access withdrawn: “{title}”",
+    lost: "Lost by: {names}.",
+    forgotten: "Forgotten in {seconds}",
+    forgottenDetail:
+      "From the change until the permission filter stopped showing it to everyone who lost it. Applied in the database in {applied}. Bound {bound}.",
+    notForgotten: "Not confirmed within the {bound} bound.",
+    after: "after unsharing",
+    stillSees: "{name} no longer sees “{title}”. The new answer uses only what they can still open.",
+    superseded: "before unsharing",
+    restored: "Access restored ({items}), so the next visitor starts the same.",
+    busy: "The demo is busy. Try again in a minute.",
+    itemNotFound: "That source is no longer available to that person.",
+    error: "Something failed on the server. Try again.",
+    rateLimited: "You reached the answer limit. Try again in {wait}.",
+    offline: "Couldn't reach the demo's backend.",
+    retry: "Retry",
+    loading: "Loading personas…",
+    model: "Model: {model}",
+    modelMock: "simulated (quotes the sources verbatim; no spend)",
+    modelLive: "DeepSeek, through the agentgate proxy",
+    howTitle: "How it works",
+    how: [
+      "Each answer runs as that person: the backend signs a single-use assertion and agentgate verifies the identity before the run starts.",
+      "Search is cut to the person's permission ceiling before the model sees anything, and every sentence cites what it used.",
+      "Unsharing publishes a permission change to the change feed; a worker applies it and the page measures when it stops being visible.",
+      "Afterwards permissions go back to their original state for the next visitor.",
+    ],
+    source: "Code and tests",
+    seconds: "{n} s",
+    minutes: "{n} min",
+  },
+} as const;
+
+export type Key = { [K in keyof (typeof copy)["es"]]: (typeof copy)["es"][K] extends string ? K : never }[keyof (typeof copy)["es"]];
+
+export function t(lang: Lang, key: Key, vars: Vars = {}): string {
+  const text: string = copy[lang][key];
+  return text.replace(/\{(\w+)\}/g, (_, name: string) => String(vars[name] ?? `{${name}}`));
+}
+
+export function list(lang: Lang, key: "how"): readonly string[] {
+  return copy[lang][key];
+}
+
+export function formatSeconds(lang: Lang, seconds: number): string {
+  const digits = seconds < 10 ? 2 : 1;
+  return new Intl.NumberFormat(lang === "es" ? "es-PE" : "en-US", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(seconds) + " s";
+}
+
+export function formatDate(lang: Lang, iso: string): string {
+  return new Intl.DateTimeFormat(lang === "es" ? "es-PE" : "en-US", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(`${iso}T00:00:00Z`));
+}
+
+export function joinNames(lang: Lang, names: string[]): string {
+  return new Intl.ListFormat(lang === "es" ? "es" : "en", { type: "conjunction" }).format(names);
+}
+
+function storedLang(): Lang {
+  try {
+    const saved = window.localStorage.getItem("lang");
+    if (saved === "es" || saved === "en") return saved;
+  } catch {
+    // Storage can be blocked; the browser's language decides.
+  }
+  const preferred = navigator.languages?.find((l) => /^(es|en)\b/i.test(l)) ?? "es";
+  return preferred.toLowerCase().startsWith("en") ? "en" : "es";
+}
+
+/** The page language as an external store, for useSyncExternalStore: Spanish on the server,
+ * then the saved choice or the browser's language on the client. */
+let current: Lang | null = null;
+const listeners = new Set<() => void>();
+
+export const langStore = {
+  subscribe(listener: () => void): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  },
+  get(): Lang {
+    current ??= storedLang();
+    return current;
+  },
+  server(): Lang {
+    return "es";
+  },
+  set(lang: Lang): void {
+    current = lang;
+    try {
+      window.localStorage.setItem("lang", lang);
+    } catch {
+      // Not saved; the toggle still works for this visit.
+    }
+    for (const listener of listeners) listener();
+  },
+};
