@@ -175,7 +175,10 @@ jobs:
           uv sync --locked
           uv run brain business create casa-prado
           uv run brain index casa-prado --models fake
-          nohup uv run brain web casa-prado --model mock --port 8000 > brain-web.log 2>&1 &
+          # The venv's own binary: a long-running `uv run` holds uv's cache lock, which the
+          # setup-uv post step needs to prune the cache.
+          nohup .venv/bin/brain web casa-prado --model mock --port 8000 > brain-web.log 2>&1 &
+          echo $! > brain-web.pid
           for _ in $(seq 1 60); do
             if curl -sf http://127.0.0.1:8000/api/health > /dev/null; then exit 0; fi
             sleep 2
@@ -190,3 +193,7 @@ jobs:
         if: failure()
         working-directory: .
         run: cat brain-web.log
+      - name: Stop the backend
+        if: always()
+        working-directory: .
+        run: if [ -f brain-web.pid ]; then kill "$(cat brain-web.pid)" || true; fi
