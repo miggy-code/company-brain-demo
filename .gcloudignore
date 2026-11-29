@@ -1,0 +1,5 @@
+# Cloud Build uploads only what the backend image needs (see .dockerignore).
+#!include:.dockerignore
+.gcloudignore
+.github
+deploy/deploy.env
