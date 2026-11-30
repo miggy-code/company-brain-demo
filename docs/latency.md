@@ -146,8 +146,9 @@ All additions are optional or additive: the current page keeps working unchanged
   3 personas × 2 pipelines costs 6.
 - The `answer` event adds:
   - `pipeline`: the id it was retrieved with;
-  - `steps`: `[{name, ms, calls}]`, in the order the steps first ran. `calls` counts repeats
-    (one `agentgate:decide` per kept result, one `panoptes:audit` per event). The steps
+  - `steps`: `[{name, ms}]`, in the order the steps first ran. A repeated step (one
+    `agentgate:decide` per kept result, one `panoptes:audit` per event) is one entry with the
+    summed time; how often it ran is not sent, since that would count the results. The steps
     overlap nothing and leave out glue code, so they add up to less than `elapsed_ms`; show
     the remainder as "other".
 

@@ -228,7 +228,8 @@ def test_each_persona_answers_once_per_pipeline_with_its_steps(web: Web) -> None
         # Steps are named by what ran, never by what was asked or found.
         assert set(names) - STEPS_OF_AN_ANSWER <= {"rerank:light", "rerank:index"}
         assert sum(step["ms"] for step in answer["steps"]) <= answer["elapsed_ms"] + 1
-        assert all(step["calls"] >= 1 for step in answer["steps"])
+        # How often a step ran would count the results (one decision per kept result).
+        assert all(set(step) == {"name", "ms"} for step in answer["steps"])
     cascade = answers[1]["steps"]
     assert [s["name"] for s in cascade if s["name"].startswith("rerank")] == [
         "rerank:light",

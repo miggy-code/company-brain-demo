@@ -39,6 +39,7 @@ uv run brain ask casa-prado --as lucia.quispe@casaprado.example --model mock \
 uv run brain eval casa-prado --suite permissions   # mock model; exit 1 on any failure
 uv run brain redteam casa-prado --model obey       # leak suite; exit 1 on any failure
 uv run brain eval casa-prado --suite retrieval    # recall@8 and MRR, four rankings, no model
+uv run brain eval casa-prado --suite pipelines    # the demo's reranking pipelines, no model (docs/latency.md)
 uv run brain eval casa-prado --suite ablation --keys-file <file>   # full evals, live model
 uv run panoptes session <run id> --db data/casa-prado/audit.db   # trace one answer
 uv run brain simulate casa-prado --weeks 8 --forget  # replay 8 weeks, time to forget

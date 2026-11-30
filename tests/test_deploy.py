@@ -17,8 +17,11 @@ DEPLOY = ROOT / "deploy" / "deploy.sh"
 @pytest.mark.skipif(shutil.which("gcloud") is None, reason="gcloud is not installed")
 def test_cloud_build_context_contains_backend_web_but_not_frontend() -> None:
     result = subprocess.run(
-        ["gcloud", "meta", "list-files-for-upload"], cwd=ROOT,
-        capture_output=True, text=True, check=True,
+        ["gcloud", "meta", "list-files-for-upload"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
     )
     files = set(result.stdout.splitlines())
     assert "src/brain/interfaces/web/app.py" in files

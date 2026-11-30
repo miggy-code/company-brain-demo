@@ -87,11 +87,11 @@ class Queued(_Event):
 
 
 class TraceStep(_Event):
-    """One step of a persona's answer: a fixed name, its time, and how often it ran."""
+    """One step of a persona's answer: a fixed name and its time. How often a step ran is
+    left out: per-result steps would count the results, and no answer shows counts."""
 
     name: str
     ms: float
-    calls: int
 
 
 class PersonaAnswer(_Event):
@@ -331,9 +331,7 @@ class DemoService:
         with recording() as steps:
             answered = self._answer_untraced(persona_id, question, pipeline)
         return answered.model_copy(
-            update={
-                "steps": [TraceStep(name=s.name, ms=round(s.ms, 1), calls=s.calls) for s in steps]
-            }
+            update={"steps": [TraceStep(name=s.name, ms=round(s.ms, 1)) for s in steps]}
         )
 
     def _answer_untraced(self, persona_id: str, question: str, pipeline: Ranking) -> PersonaAnswer:
