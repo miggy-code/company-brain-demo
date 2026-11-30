@@ -257,7 +257,8 @@
 
 .ranked li {
   display: grid;
-  grid-template-columns: 1.6em 1fr;
+  grid-template-columns: 1.6em auto 1fr;
+  align-items: baseline;
   gap: var(--space-1);
   padding: 3px var(--space-1);
   border-radius: 2px;

@@ -5,7 +5,9 @@
  *
  * Offline, the mock model cites a passage only if it holds every content word of the
  * question, so most questions use the documents' own Spanish wording; each carries an English
- * gloss. The Whitfield offer is an English email, so it is asked in English. */
+ * gloss. The Whitfield offer is an English email, so it is asked in English. A name reads the
+ * same in both languages, so "Hannah Kowalski" shows one search citing a Spanish and an English
+ * document at once. */
 
 import type { Copy, Lang } from "./api";
 
@@ -18,7 +20,8 @@ export type Scenario = {
   point: Copy;
   /** The text sent to the backend. */
   ask: string;
-  askLang: Lang;
+  /** null: the same in both languages (a name). */
+  askLang: Lang | null;
   /** The question in the other language, for display only. */
   gloss: string;
   personas: { id: string; expect: Expect; why: Copy }[];
@@ -80,20 +83,20 @@ export const SCENARIOS: Scenario[] = [
     ],
   },
   {
-    id: "screening",
-    title: { en: "Two named people only", es: "Solo dos personas con nombre" },
+    id: "two-languages",
+    title: { en: "One tenant, two languages", es: "Una inquilina, dos idiomas" },
     point: {
-      en: "Tenant screenings are shared with Martín and Rosa by name. Colleagues in other groups get the same not-found reply as for a topic that doesn't exist.",
-      es: "Las evaluaciones de inquilinos se comparten con Martín y Rosa por nombre. Los demás reciben la misma respuesta que para un tema inexistente.",
+      en: "One search covers both languages: her name finds the Spanish screening in Drive and the English CRM note in HubSpot. The screening is shared with Rosa and Martín by name, the note with HubSpot's rentals team; Diego and Carla have neither.",
+      es: "Una búsqueda cubre los dos idiomas: su nombre encuentra la evaluación en español en Drive y la nota en inglés en HubSpot. La evaluación se comparte con Rosa y Martín por nombre; la nota, con el equipo de alquileres en HubSpot. Diego y Carla no tienen ninguna.",
     },
-    ask: "¿Qué dice la evaluación de inquilino de Los Cedros 302?",
-    askLang: "es",
-    gloss: "What does the Los Cedros 302 tenant screening say?",
+    ask: "Hannah Kowalski",
+    askLang: null,
+    gloss: "Hannah Kowalski",
     personas: [
-      { id: "cp-rosa", expect: "answer", why: { en: "shared by name", es: "compartido por nombre" } },
-      { id: "cp-martin", expect: "answer", why: { en: "shared by name", es: "compartido por nombre" } },
-      { id: "cp-lucia", expect: "notFound", why: { en: "sales agent", es: "asesora de ventas" } },
-      { id: "cp-carla", expect: "notFound", why: { en: "building admin", es: "administradora" } },
+      { id: "cp-rosa", expect: "answer", why: { en: "named + rentals team", es: "por nombre + equipo de alquileres" } },
+      { id: "cp-martin", expect: "answer", why: { en: "named + rentals team", es: "por nombre + equipo de alquileres" } },
+      { id: "cp-diego", expect: "notFound", why: { en: "sales teams only", es: "solo equipos de ventas" } },
+      { id: "cp-carla", expect: "notFound", why: { en: "no HubSpot, not named", es: "sin HubSpot ni nombre" } },
     ],
   },
   {

@@ -664,3 +664,16 @@
     transition: none;
   }
 }
+
+/* The pipeline an answer was retrieved with, when the backend offers a choice. */
+.pipe {
+  align-self: flex-start;
+  justify-self: start;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 0 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  color: var(--ink-2);
+  font: 600 var(--text-xs) / 1.5 var(--font-mono);
+}

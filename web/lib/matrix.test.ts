@@ -28,6 +28,8 @@ const row = (personaId: string, answer: AskOut | null, extra: Partial<Row> = {})
     end: 1,
     status: answer ? "ok" : "error",
     answer,
+    pipeline: null,
+    steps: [],
     phase: "first",
     superseded: false,
     ...extra,
@@ -37,7 +39,7 @@ const notFound: AskOut = { text: "", not_found: true, language: "es", sentences:
 
 describe("buildMatrix", () => {
   it("is null before any answer", () => {
-    expect(buildMatrix([{ kind: "pending", key: "p", personaId: "a", start: 0 }])).toBeNull();
+    expect(buildMatrix([{ kind: "pending", key: "p", personaId: "a", pipeline: null, start: 0 }])).toBeNull();
   });
 
   it("marks cited, not cited, not found and failed, most-cited documents first", () => {
@@ -47,11 +49,24 @@ describe("buildMatrix", () => {
       row("martin", notFound),
       row("jorge", null),
     ])!;
-    expect(m.personas).toEqual(["rosa", "lucia", "martin", "jorge"]);
+    expect(m.columns.map((c) => c.personaId)).toEqual(["rosa", "lucia", "martin", "jorge"]);
     expect(m.docs.map((d) => d.itemId)).toEqual(["list", "mail"]);
     expect(m.docs[0].locations).toEqual(["Drive / F / row 1", "Drive / F / row 2"]);
     expect(m.cells.list).toEqual(["cited", "cited", "notFound", "failed"]);
     expect(m.cells.mail).toEqual(["cited", "notCited", "notFound", "failed"]);
+  });
+
+  it("keeps one column per pipeline when a persona answered through several", () => {
+    const m = buildMatrix([
+      row("lucia", ok([["list", 1]]), { pipeline: "hybrid", key: "a" }),
+      row("lucia", ok([["mail", 1]]), { pipeline: "cascade", key: "b" }),
+    ])!;
+    expect(m.columns).toEqual([
+      { personaId: "lucia", pipeline: "hybrid" },
+      { personaId: "lucia", pipeline: "cascade" },
+    ]);
+    expect(m.cells.list).toEqual(["cited", "notCited"]);
+    expect(m.cells.mail).toEqual(["notCited", "cited"]);
   });
 
   it("ignores the re-asked answers after an unshare", () => {
@@ -59,7 +74,7 @@ describe("buildMatrix", () => {
       row("lucia", ok([["list", 1]])),
       row("lucia", ok([["mail", 1]]), { phase: "after", key: "after" }),
     ])!;
-    expect(m.personas).toEqual(["lucia"]);
+    expect(m.columns).toEqual([{ personaId: "lucia", pipeline: null }]);
     expect(m.docs.map((d) => d.itemId)).toEqual(["list"]);
   });
 });

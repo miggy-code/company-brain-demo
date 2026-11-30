@@ -101,3 +101,14 @@
 .legend [data-cell="failed"] .mark {
   color: var(--rust);
 }
+
+.colPipe {
+  display: block;
+  max-width: 9em;
+  margin: 2px auto 0;
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+}

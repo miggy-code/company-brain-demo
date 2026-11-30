@@ -35,3 +35,19 @@
 .sep {
   color: var(--rule-strong);
 }
+
+.lang {
+  position: relative;
+  padding: 0 4px;
+  border-radius: 3px;
+  background: var(--rule);
+  color: var(--ink-2);
+  font: 600 var(--text-xs) / 1.5 var(--font-mono);
+  letter-spacing: 0.04em;
+}
+
+/* English documents are the minority; mark them so a cross-language citation stands out. */
+.lang[data-doc-lang="en"] {
+  background: var(--span-soft);
+  color: var(--span-ink);
+}

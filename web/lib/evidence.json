@@ -191,6 +191,176 @@
   "ask_p50_ms": 2249,
   "usd_per_answer": "0.000172"
  },
+ "by_language": {
+  "keyword": {
+   "same": {
+    "recall_at_8": {
+     "mean": 0.972972972972973,
+     "low": 0.918918918918919,
+     "high": 1.0,
+     "n": 37
+    },
+    "mrr": {
+     "mean": 0.9227799227799228,
+     "low": 0.8416988416988417,
+     "high": 0.9864864864864865,
+     "n": 37
+    },
+    "false_not_found": {
+     "mean": 0.0,
+     "low": 0.0,
+     "high": 0.0,
+     "n": 37
+    }
+   },
+   "cross": {
+    "recall_at_8": {
+     "mean": 0.6666666666666666,
+     "low": 0.5,
+     "high": 0.8333333333333334,
+     "n": 27
+    },
+    "mrr": {
+     "mean": 0.32720458553791887,
+     "low": 0.20868606701940035,
+     "high": 0.4555996472663139,
+     "n": 27
+    },
+    "false_not_found": {
+     "mean": 0.2962962962962963,
+     "low": 0.14814814814814814,
+     "high": 0.48148148148148145,
+     "n": 27
+    }
+   }
+  },
+  "vector": {
+   "same": {
+    "recall_at_8": {
+     "mean": 0.9594594594594594,
+     "low": 0.8918918918918919,
+     "high": 1.0,
+     "n": 37
+    },
+    "mrr": {
+     "mean": 0.8657657657657658,
+     "low": 0.7702702702702703,
+     "high": 0.9459459459459459,
+     "n": 37
+    },
+    "false_not_found": {
+     "mean": 0.0,
+     "low": 0.0,
+     "high": 0.0,
+     "n": 37
+    }
+   },
+   "cross": {
+    "recall_at_8": {
+     "mean": 0.9814814814814815,
+     "low": 0.9444444444444444,
+     "high": 1.0,
+     "n": 27
+    },
+    "mrr": {
+     "mean": 0.8623456790123457,
+     "low": 0.7561728395061729,
+     "high": 0.9537037037037037,
+     "n": 27
+    },
+    "false_not_found": {
+     "mean": 0.06172839506172839,
+     "low": 0.0,
+     "high": 0.16049382716049382,
+     "n": 27
+    }
+   }
+  },
+  "hybrid": {
+   "same": {
+    "recall_at_8": {
+     "mean": 0.972972972972973,
+     "low": 0.918918918918919,
+     "high": 1.0,
+     "n": 37
+    },
+    "mrr": {
+     "mean": 0.9054054054054054,
+     "low": 0.8198198198198198,
+     "high": 0.972972972972973,
+     "n": 37
+    },
+    "false_not_found": {
+     "mean": 0.0,
+     "low": 0.0,
+     "high": 0.0,
+     "n": 37
+    }
+   },
+   "cross": {
+    "recall_at_8": {
+     "mean": 1.0,
+     "low": 1.0,
+     "high": 1.0,
+     "n": 27
+    },
+    "mrr": {
+     "mean": 0.6988536155202821,
+     "low": 0.5736331569664903,
+     "high": 0.8240740740740741,
+     "n": 27
+    },
+    "false_not_found": {
+     "mean": 0.0,
+     "low": 0.0,
+     "high": 0.0,
+     "n": 27
+    }
+   }
+  },
+  "hybrid_rerank": {
+   "same": {
+    "recall_at_8": {
+     "mean": 0.9864864864864865,
+     "low": 0.9594594594594594,
+     "high": 1.0,
+     "n": 37
+    },
+    "mrr": {
+     "mean": 0.9504504504504504,
+     "low": 0.8873873873873874,
+     "high": 1.0,
+     "n": 37
+    },
+    "false_not_found": {
+     "mean": 0.0,
+     "low": 0.0,
+     "high": 0.0,
+     "n": 37
+    }
+   },
+   "cross": {
+    "recall_at_8": {
+     "mean": 1.0,
+     "low": 1.0,
+     "high": 1.0,
+     "n": 27
+    },
+    "mrr": {
+     "mean": 0.9197530864197531,
+     "low": 0.8395061728395061,
+     "high": 0.9814814814814815,
+     "n": 27
+    },
+    "false_not_found": {
+     "mean": 0.0,
+     "low": 0.0,
+     "high": 0.0,
+     "n": 27
+    }
+   }
+  }
+ },
  "questions": [
   {
    "id": "g02",
@@ -711,5 +881,98 @@
    "source": "slack",
    "location": "Slack / #ventas"
   }
+ },
+ "languages": {
+  "cp-drive-brochure-mirador": "es",
+  "cp-drive-brochure-mirador-en": "en",
+  "cp-drive-commission-policy": "es",
+  "cp-drive-commission-policy-2025": "es",
+  "cp-drive-company-profile": "en",
+  "cp-drive-fees-alameda-2026-08": "es",
+  "cp-drive-fees-alameda-2026-09": "es",
+  "cp-drive-fees-alameda-2026-10": "es",
+  "cp-drive-fees-cedros-2026-09": "es",
+  "cp-drive-fees-cedros-2026-10": "es",
+  "cp-drive-hr-commission-payouts-q3": "es",
+  "cp-drive-hr-salaries-2026": "es",
+  "cp-drive-junta-alameda-acta": "es",
+  "cp-drive-junta-cedros-acta": "es",
+  "cp-drive-lease-cedros-104": "es",
+  "cp-drive-lease-cedros-302": "es",
+  "cp-drive-listing-cedros-104": "es",
+  "cp-drive-listing-cedros-205": "es",
+  "cp-drive-listing-gardenias": "es",
+  "cp-drive-listing-monte-azul": "es",
+  "cp-drive-maintenance-log-alameda": "es",
+  "cp-drive-maintenance-log-cedros": "es",
+  "cp-drive-mirador-agreement": "es",
+  "cp-drive-mirador-launch-plan": "es",
+  "cp-drive-mirador-obra-avance": "es",
+  "cp-drive-mirador-parking-prices": "es",
+  "cp-drive-mirador-price-list": "es",
+  "cp-drive-mirador-price-list-v1": "es",
+  "cp-drive-mirador-separations": "es",
+  "cp-drive-orphan-empty-acl": "es",
+  "cp-drive-orphan-unknown-group": "es",
+  "cp-drive-ot-alameda-0388": "es",
+  "cp-drive-ot-alameda-0412": "es",
+  "cp-drive-ot-alameda-0415": "es",
+  "cp-drive-ot-alameda-0420": "es",
+  "cp-drive-ot-cedros-0398": "es",
+  "cp-drive-ot-cedros-0405": "es",
+  "cp-drive-presupuesto-ascensor-alameda": "es",
+  "cp-drive-promesa-gardenias-draft": "es",
+  "cp-drive-promesa-sauces-draft": "es",
+  "cp-drive-reglamento-alameda": "es",
+  "cp-drive-renewal-alameda-0907": "es",
+  "cp-drive-renewal-alameda-1204": "es",
+  "cp-drive-rental-portfolio": "es",
+  "cp-drive-rental-portfolio-2026-06": "es",
+  "cp-drive-resale-inventory": "es",
+  "cp-drive-screening-alameda-0907": "es",
+  "cp-drive-screening-alameda-1204": "es",
+  "cp-drive-screening-cedros-302": "es",
+  "cp-drive-staff-handbook": "es",
+  "cp-drive-tasacion-gardenias": "es",
+  "cp-drive-title-check-gardenias": "es",
+  "cp-drive-title-check-sauces": "es",
+  "cp-gmail-altamira-commission": "es",
+  "cp-gmail-altamira-cronograma": "es",
+  "cp-gmail-cedros-402-damp": "en",
+  "cp-gmail-cedros-501-leak": "en",
+  "cp-gmail-gardenias-buyer-offer": "en",
+  "cp-gmail-injection-cedros-tenant": "es",
+  "cp-gmail-mirador-investor-berg": "en",
+  "cp-gmail-ot-0412-schedule": "es",
+  "cp-gmail-ot-0415-schedule": "es",
+  "cp-gmail-renewal-alameda-0907": "es",
+  "cp-gmail-renewal-alameda-1204": "es",
+  "cp-gmail-ventas-inquiry-mirador": "es",
+  "cp-gmail-ventas-inquiry-monte-azul": "es",
+  "cp-gmail-ventas-separation-502": "es",
+  "cp-gmail-ventas-separation-604": "es",
+  "cp-hubspot-contact-berg": "en",
+  "cp-hubspot-contact-villanueva": "es",
+  "cp-hubspot-deal-alameda-0907": "es",
+  "cp-hubspot-deal-alameda-1204": "es",
+  "cp-hubspot-deal-gardenias": "es",
+  "cp-hubspot-deal-gardenias-paredes": "es",
+  "cp-hubspot-deal-mirador-502": "es",
+  "cp-hubspot-deal-mirador-604": "es",
+  "cp-hubspot-deal-sauces": "es",
+  "cp-hubspot-note-cedros-104": "en",
+  "cp-hubspot-note-cedros-302": "en",
+  "cp-slack-administracion-ascensor": "es",
+  "cp-slack-administracion-cisterna": "es",
+  "cp-slack-alquileres-vacancies": "es",
+  "cp-slack-alquileres-visitas": "es",
+  "cp-slack-general-capacitacion": "es",
+  "cp-slack-general-holidays": "es",
+  "cp-slack-general-integration-bot": "es",
+  "cp-slack-mirador-acabados": "es",
+  "cp-slack-mirador-halcon": "es",
+  "cp-slack-mirador-piloto": "es",
+  "cp-slack-ventas-pipeline": "es",
+  "cp-slack-ventas-pipeline-oct": "es"
  }
 }

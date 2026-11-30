@@ -3,20 +3,21 @@
  * whether they could open it. A document no answer cited does not appear. */
 
 import { groupSources } from "./answer";
-import type { Row } from "./trace";
+import type { Row, Turn } from "./trace";
 
 export type Cell = "cited" | "notCited" | "notFound" | "failed";
 
 export type MatrixDoc = { itemId: string; title: string; locations: string[] };
 
-export type Matrix = { personas: string[]; docs: MatrixDoc[]; cells: Record<string, Cell[]> };
+/** One column per answer: a persona, and the pipeline when the request compared several. */
+export type Matrix = { columns: Turn[]; docs: MatrixDoc[]; cells: Record<string, Cell[]> };
 
 type Answer = Extract<Row, { kind: "answer" }>;
 
 export function buildMatrix(rows: Row[]): Matrix | null {
   const answers = rows.filter((r): r is Answer => r.kind === "answer" && r.phase === "first");
   if (answers.length === 0) return null;
-  const personas = answers.map((a) => a.personaId);
+  const columns = answers.map((a) => ({ personaId: a.personaId, pipeline: a.pipeline }));
   const docs = new Map<string, MatrixDoc>();
   const citedBy = answers.map((a) => {
     const ids = new Set<string>();
@@ -43,5 +44,5 @@ export function buildMatrix(rows: Row[]): Matrix | null {
       cells[b.itemId].filter((c) => c === "cited").length -
       cells[a.itemId].filter((c) => c === "cited").length,
   );
-  return { personas, docs: order, cells };
+  return { columns, docs: order, cells };
 }

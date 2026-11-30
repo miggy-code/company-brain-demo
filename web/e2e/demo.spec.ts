@@ -50,8 +50,8 @@ test("run a scenario in English, compare expected with got, walk the recorded ra
   await page.addInitScript(() => window.localStorage.setItem("lang", "en"));
   await page.goto("/");
 
-  await page.getByRole("button", { name: /Two named people only/ }).click();
-  const brief = page.getByRole("complementary", { name: "Two named people only" });
+  await page.getByRole("button", { name: /One tenant, two languages/ }).click();
+  const brief = page.getByRole("complementary", { name: "One tenant, two languages" });
   await expect(brief.getByRole("row")).toHaveCount(5);
   const trace = page.getByRole("region", { name: "Trace" });
   await expect(trace.locator('li[data-kind="answer"]')).toHaveCount(4, { timeout: 60_000 });
@@ -59,11 +59,47 @@ test("run a scenario in English, compare expected with got, walk the recorded ra
   await expect(trace.getByText("Rentals agent").first()).toBeVisible();
 
   const pipelines = page.getByRole("region", { name: /Search pipelines/ });
-  await expect(pipelines.getByRole("row", { name: /Hybrid \+ rerank/ })).toContainText("in the demo");
+  const results = pipelines.getByRole("table", { name: /Eval results per ranking/ });
+  await expect(results.getByRole("row", { name: /Hybrid \+ rerank/ })).toContainText("in the demo");
   await pipelines.getByRole("tab", { name: /g54/ }).click();
   await expect(pipelines.getByRole("tabpanel")).toContainText("Where reranking loses");
+  await expect(
+    pipelines.getByRole("table", { name: "Asked in one language, filed in the other" }).getByRole("row"),
+  ).toHaveCount(5);
 
   // Nothing on the page may scroll sideways at phone width.
   const width = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(width).toBeLessThanOrEqual(390);
+});
+
+test("compare two pipelines live: one answer per person and pipeline, each with its steps", async ({
+  page,
+}) => {
+  await page.addInitScript(() => window.localStorage.setItem("lang", "en"));
+  await page.goto("/");
+
+  const people = page.getByRole("group", { name: "Ask as" });
+  // Untick everyone first (once the personas have loaded): with four people, a second
+  // pipeline would pass the per-request answer cap, so its box stays disabled.
+  await expect(people.getByRole("checkbox").first()).toBeVisible();
+  const ticked = people.getByRole("checkbox", { checked: true });
+  while ((await ticked.count()) > 0) await ticked.first().uncheck();
+  await people.getByRole("checkbox", { name: /Rosa/ }).check();
+  await people.getByRole("checkbox", { name: /Martín/ }).check();
+  const pipes = page.getByRole("group", { name: "Search pipeline" });
+  await expect(pipes.getByRole("checkbox", { checked: true })).toHaveCount(1);
+  await pipes.getByRole("checkbox", { name: /Hybrid, no reranker/ }).check();
+
+  await page.getByRole("textbox", { name: /question/i }).fill("Hannah Kowalski");
+  await page.getByRole("button", { name: "Ask", exact: true }).click();
+
+  const trace = page.getByRole("region", { name: "Trace" });
+  const answers = trace.locator('li[data-kind="answer"]');
+  await expect(answers).toHaveCount(4, { timeout: 60_000 });
+  await expect(answers.nth(0)).toContainText("Hybrid, no reranker");
+  await expect(answers.nth(1)).toContainText("Large reranker (production)");
+  // Each answer says where its time went, by the backend's fixed step names.
+  await expect(answers.nth(0)).toContainText("Search");
+  await expect(answers.nth(1)).toContainText("Reranking");
+  await expect(answers.nth(0)).not.toContainText("Reranking");
 });

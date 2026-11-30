@@ -32,8 +32,8 @@ export function ScenarioGrid(props: {
               onClick={() => onPick(s)}
             >
               <span className={styles.cardTitle}>{s.title[lang]}</span>
-              <span className={styles.cardQuestion} lang={s.askLang}>
-                “{s.askLang === lang ? s.ask : s.gloss}”
+              <span className={styles.cardQuestion} lang={s.askLang ?? undefined}>
+                “{s.askLang === lang || s.askLang === null ? s.ask : s.gloss}”
               </span>
               <span className={styles.people}>
                 {s.personas.map((p) => (
@@ -88,7 +88,7 @@ export function ScenarioBrief(props: {
         {scenario.title[lang]}
       </h3>
       <p className={styles.point}>{scenario.point[lang]}</p>
-      {scenario.askLang !== lang && (
+      {scenario.askLang !== null && scenario.askLang !== lang && (
         <p className={styles.asked}>
           {t(lang, scenario.askLang === "es" ? "askedInSpanish" : "askedInEnglish")}{" "}
           <span lang={scenario.askLang}>“{scenario.ask}”</span>

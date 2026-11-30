@@ -1,6 +1,7 @@
 "use client";
 
 import type { Lang, Persona } from "@/lib/api";
+import { docLang } from "@/lib/evidence";
 import { buildMatrix, type Cell } from "@/lib/matrix";
 import type { Row } from "@/lib/trace";
 import { t } from "./i18n";
@@ -17,10 +18,18 @@ const LABEL: Record<Cell, "cellCited" | "cellNotCited" | "cellNotFound" | "cellF
 const MARK: Record<Cell, string> = { cited: "●", notCited: "–", notFound: "○", failed: "×" };
 
 /** Which documents each person's answer stood on, side by side. */
-export function DocMatrix({ lang, rows, byId }: { lang: Lang; rows: Row[]; byId: Map<string, Persona> }) {
+export function DocMatrix(props: {
+  lang: Lang;
+  rows: Row[];
+  byId: Map<string, Persona>;
+  pipeName: (id: string | null) => string | null;
+}) {
+  const { lang, rows, byId, pipeName } = props;
   const matrix = buildMatrix(rows);
   if (!matrix || matrix.docs.length === 0) return null;
   const first = (id: string) => byId.get(id)?.name.split(" ")[0] ?? id;
+  // Name the pipeline under each person only when this round compared more than one.
+  const compared = new Set(matrix.columns.map((c) => c.pipeline)).size > 1;
   return (
     <section className={styles.section} aria-labelledby="matrix-title">
       <h2 id="matrix-title" className={styles.h2}>
@@ -32,9 +41,10 @@ export function DocMatrix({ lang, rows, byId }: { lang: Lang; rows: Row[]; byId:
           <thead>
             <tr>
               <th scope="col">{t(lang, "document")}</th>
-              {matrix.personas.map((p) => (
-                <th key={p} scope="col" className={styles.personCol}>
-                  {first(p)}
+              {matrix.columns.map((c, i) => (
+                <th key={i} scope="col" className={styles.personCol}>
+                  {first(c.personaId)}
+                  {compared && <span className={styles.colPipe}>{pipeName(c.pipeline)}</span>}
                 </th>
               ))}
             </tr>
@@ -44,10 +54,10 @@ export function DocMatrix({ lang, rows, byId }: { lang: Lang; rows: Row[]; byId:
               <tr key={doc.itemId}>
                 <th scope="row">
                   <span className={styles.title}>{doc.title}</span>
-                  <PathLine lang={lang} locations={doc.locations} />
+                  <PathLine lang={lang} locations={doc.locations} doc={docLang(doc.itemId)} />
                 </th>
                 {matrix.cells[doc.itemId].map((cell, i) => (
-                  <td key={matrix.personas[i]} className={styles.cell} data-cell={cell}>
+                  <td key={i} className={styles.cell} data-cell={cell}>
                     <span aria-hidden="true">{MARK[cell]}</span>
                     <span className="sr-only">{t(lang, LABEL[cell])}</span>
                   </td>

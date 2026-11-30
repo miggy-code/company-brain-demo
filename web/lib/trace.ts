@@ -1,7 +1,7 @@
 /** The page's model: one trace per visit. Every persona answer, wait and unshare is a span on
  * a single time axis (ms since the first question), placed as its event arrives. */
 
-import type { AskOut, DemoEvent, Status } from "./api";
+import type { AskOut, DemoEvent, Status, Step } from "./api";
 
 export type Notice =
   | { kind: "busy" }
@@ -10,8 +10,11 @@ export type Notice =
   | { kind: "offline" }
   | { kind: "rateLimited"; retryAfter: number | null };
 
+/** One answer to come: a persona, through a pipeline (null: the backend's default). */
+export type Turn = { personaId: string; pipeline: string | null };
+
 export type Row =
-  | { kind: "pending"; key: string; personaId: string | null; start: number }
+  | { kind: "pending"; key: string; personaId: string | null; pipeline: string | null; start: number }
   | { kind: "queued"; key: string; start: number; end: number | null }
   | {
       kind: "answer";
@@ -21,6 +24,8 @@ export type Row =
       end: number;
       status: Status;
       answer: AskOut | null;
+      pipeline: string | null;
+      steps: Step[];
       phase: "first" | "after";
       superseded: boolean;
     }
@@ -40,10 +45,12 @@ export type Trace = {
   t0: number | null;
   rows: Row[];
   running: boolean;
-  /** Personas still to answer in this request, in order. */
-  queue: string[];
+  /** Answers still to come in this request, in order. */
+  queue: Turn[];
   /** The request's shown personas (an unshare re-asks those among them who lost the item). */
   shown: string[];
+  /** The pipelines asked for; empty means the backend's default. */
+  pipelines: string[];
   phase: "first" | "after";
   notice: Notice | null;
   unshared: { itemId: string; title: string; personaId: string } | null;
@@ -51,8 +58,15 @@ export type Trace = {
 };
 
 export type Action =
-  | { type: "ask"; at: number; personas: string[] }
-  | { type: "unshare"; at: number; personas: string[]; itemId: string; personaId: string }
+  | { type: "ask"; at: number; personas: string[]; pipelines?: string[] }
+  | {
+      type: "unshare";
+      at: number;
+      personas: string[];
+      pipelines?: string[];
+      itemId: string;
+      personaId: string;
+    }
   | { type: "event"; at: number; event: DemoEvent }
   | { type: "fail"; notice: Notice };
 
@@ -62,6 +76,7 @@ export const initialTrace: Trace = {
   running: false,
   queue: [],
   shown: [],
+  pipelines: [],
   phase: "first",
   notice: null,
   unshared: null,
@@ -83,17 +98,29 @@ function lastEnd(rows: Row[]): number {
 
 const withoutPending = (rows: Row[]) => rows.filter((r) => r.kind !== "pending");
 
+/** The backend answers persona by persona, each once per pipeline. */
+export function turns(personas: string[], pipelines: string[]): Turn[] {
+  const each: (string | null)[] = pipelines.length > 0 ? pipelines : [null];
+  return personas.flatMap((personaId) => each.map((pipeline) => ({ personaId, pipeline })));
+}
+
+function pendingRow(key: string, turn: Turn | undefined, start: number): Row[] {
+  return turn ? [{ kind: "pending", key, personaId: turn.personaId, pipeline: turn.pipeline, start }] : [];
+}
+
 export function reduce(trace: Trace, action: Action): Trace {
   switch (action.type) {
     case "ask": {
-      const [first, ...rest] = action.personas;
+      const pipelines = action.pipelines ?? [];
+      const [first, ...rest] = turns(action.personas, pipelines);
       return {
         ...initialTrace,
         t0: action.at,
         running: true,
         queue: rest,
         shown: action.personas,
-        rows: [{ kind: "pending", key: "p0", personaId: first, start: 0 }],
+        pipelines,
+        rows: pendingRow("p0", first, 0),
         seq: 1,
       };
     }
@@ -109,9 +136,13 @@ export function reduce(trace: Trace, action: Action): Trace {
         notice: null,
         queue: [],
         shown: action.personas,
+        pipelines: action.pipelines ?? trace.pipelines,
         phase: "after",
         unshared: { itemId: action.itemId, title: "", personaId: action.personaId },
-        rows: [...trace.rows, { kind: "pending", key, personaId: null, start: action.at - t0 }],
+        rows: [
+          ...trace.rows,
+          { kind: "pending", key, personaId: null, pipeline: null, start: action.at - t0 },
+        ],
         seq: trace.seq + 1,
       };
     }
@@ -146,13 +177,13 @@ function onEvent(trace: Trace, now: number, event: DemoEvent): Trace {
         end: now,
         status: event.status,
         answer: event.answer,
+        pipeline: event.pipeline ?? pending?.pipeline ?? null,
+        steps: event.steps ?? [],
         phase: trace.phase,
         superseded: false,
       };
-      const [nextPersona, ...rest] = trace.queue;
-      const after: Row[] = nextPersona
-        ? [{ kind: "pending", key: `p${trace.seq + 1}`, personaId: nextPersona, start: now }]
-        : [];
+      const [nextTurn, ...rest] = trace.queue;
+      const after = pendingRow(`p${trace.seq + 1}`, nextTurn, now);
       return {
         ...trace,
         rows: [...withoutPending(rows), answered, ...after],
@@ -171,7 +202,10 @@ function onEvent(trace: Trace, now: number, event: DemoEvent): Trace {
           ...struck,
           { kind: "revoked", key: next("r"), at: now, title: event.title, lost: event.lost },
         ],
-        queue: trace.shown.filter((id) => lost.has(id)),
+        queue: turns(
+          trace.shown.filter((id) => lost.has(id)),
+          trace.pipelines,
+        ),
         unshared: trace.unshared && { ...trace.unshared, title: event.title },
         seq: trace.seq + 1,
       };
@@ -195,9 +229,7 @@ function onEvent(trace: Trace, now: number, event: DemoEvent): Trace {
         bound,
       };
       const [first, ...rest] = trace.queue;
-      const after: Row[] = first
-        ? [{ kind: "pending", key: `p${trace.seq + 1}`, personaId: first, start: now }]
-        : [];
+      const after = pendingRow(`p${trace.seq + 1}`, first, now);
       return { ...trace, rows: [...rows, forget, ...after], queue: rest, seq: trace.seq + 2 };
     }
     case "restored":

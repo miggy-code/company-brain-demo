@@ -17,7 +17,7 @@ function run(trace: Trace, events: [number, DemoEvent][]): Trace {
 describe("trace", () => {
   it("lays each persona's answer on one axis, the next starting where the last ended", () => {
     let trace = reduce(initialTrace, { type: "ask", at: 1000, personas: ["cp-rosa", "cp-lucia"] });
-    expect(trace.rows).toEqual([{ kind: "pending", key: "p0", personaId: "cp-rosa", start: 0 }]);
+    expect(trace.rows).toEqual([{ kind: "pending", key: "p0", personaId: "cp-rosa", pipeline: null, start: 0 }]);
 
     trace = run(trace, [
       [2400, { kind: "answer", persona_id: "cp-rosa", status: "ok", answer: answer("list"), elapsed_ms: 1300 }],
@@ -30,6 +30,38 @@ describe("trace", () => {
       ["answer", 1400, 2800],
     ]);
     expect(trace.running).toBe(false);
+  });
+
+  it("answers persona by persona, once per pipeline, and keeps each answer's steps", () => {
+    let trace = reduce(initialTrace, {
+      type: "ask",
+      at: 0,
+      personas: ["cp-rosa", "cp-lucia"],
+      pipelines: ["hybrid", "cascade"],
+    });
+    expect(trace.rows[0]).toMatchObject({ kind: "pending", personaId: "cp-rosa", pipeline: "hybrid" });
+    expect(trace.queue).toEqual([
+      { personaId: "cp-rosa", pipeline: "cascade" },
+      { personaId: "cp-lucia", pipeline: "hybrid" },
+      { personaId: "cp-lucia", pipeline: "cascade" },
+    ]);
+    const steps = [{ name: "keyword", ms: 12 }];
+    trace = run(trace, [
+      [500, { kind: "answer", persona_id: "cp-rosa", status: "ok", answer: answer("a"), elapsed_ms: 500, pipeline: "hybrid", steps }],
+    ]);
+    expect(trace.rows[0]).toMatchObject({ kind: "answer", pipeline: "hybrid", steps });
+    expect(trace.rows[1]).toMatchObject({ kind: "pending", personaId: "cp-rosa", pipeline: "cascade" });
+  });
+
+  it("re-asks each persona who lost the item once per pipeline", () => {
+    let trace = reduce(initialTrace, { type: "ask", at: 0, personas: ["cp-rosa", "cp-lucia"], pipelines: ["hybrid", "cascade"] });
+    trace = run(trace, [[10, { kind: "done" }]]);
+    trace = reduce(trace, { type: "unshare", at: 100, personas: ["cp-rosa", "cp-lucia"], itemId: "x", personaId: "cp-lucia" });
+    trace = run(trace, [[200, { kind: "revoked", item_id: "x", title: "X", lost: [{ id: "cp-lucia", name: "Lucía" }] }]]);
+    expect(trace.queue).toEqual([
+      { personaId: "cp-lucia", pipeline: "hybrid" },
+      { personaId: "cp-lucia", pipeline: "cascade" },
+    ]);
   });
 
   it("an unshare strikes the lost personas' answers, times the forget and re-asks them", () => {

@@ -25,15 +25,22 @@ so a long local session may need a backend restart.
 
 - **Scenarios** (`lib/scenarios.ts`): curated questions and people whose answers differ for a
   named reason (group sharing, a contractor's shared folder, policy narrowing, named-user
-  sharing, a personal mailbox, different sources for one question). Each lists what was
+  sharing, a personal mailbox, different sources for one question, one search citing a
+  Spanish and an English document). Each lists what was
   observed against `brain web --model mock` on the BGE index; the page shows that next to what
   the live answers actually return, and flags a difference.
-- **Document paths**: each cited source shows source system › folder, mailbox or channel ›
-  cited passages, parsed from the backend's `location` (`lib/paths.ts`).
+- **Document paths**: each cited source shows its language (ES or EN), then source system ›
+  folder, mailbox or channel › cited passages, parsed from the backend's `location`
+  (`lib/paths.ts`). Languages come from the fixtures via the brain's own detector.
+- **Live pipelines** (when `/api/personas` lists `pipelines`, see `docs/latency.md`): pick up
+  to three; each person answers once per pipeline, within the backend's answer cap, and each
+  answer shows where its time went by the backend's named steps. On an older backend the
+  choice is hidden and the page works as before.
 - **Documents behind these answers** (`lib/matrix.ts`): cited documents against the people
   asked, built only from the answers.
 - **Search pipelines, compared on recorded runs**: keyword, vector, hybrid and hybrid + rerank
-  from a committed eval report, with five recorded questions' top 8 per ranking. Nothing is
+  from a committed eval report, the same runs split into same-language and cross-language
+  questions, and five recorded questions' top 8 per ranking. Nothing is
   re-run in the browser. After a new report, regenerate and commit the data:
 
   ```sh

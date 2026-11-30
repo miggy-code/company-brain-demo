@@ -18,8 +18,10 @@ import {
   type Lang,
   type Persona,
   type PersonasOut,
+  type Pipeline,
 } from "@/lib/api";
 import { groupSources } from "@/lib/answer";
+import { docLang } from "@/lib/evidence";
 import { SCENARIOS, type Scenario } from "@/lib/scenarios";
 import { extent, initialTrace, reduce, type Notice, type Row, type Trace } from "@/lib/trace";
 import {
@@ -34,6 +36,7 @@ import {
 import { PipelineEvidence } from "./evidence";
 import { DocMatrix } from "./matrix";
 import { PathLine } from "./path";
+import { PipelinePicker, StepBreakdown } from "./pipelines";
 import { ScenarioBrief, ScenarioGrid } from "./scenarios";
 import styles from "./demo.module.css";
 
@@ -48,6 +51,8 @@ export function Demo() {
   const lang = useSyncExternalStore(langStore.subscribe, langStore.get, langStore.server);
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [selected, setSelected] = useState<string[]>([]);
+  // Empty until the backend offers pipelines; then at least its default.
+  const [pipes, setPipes] = useState<string[]>([]);
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState("");
   const [scenario, setScenario] = useState<Scenario | null>(null);
@@ -65,6 +70,7 @@ export function Demo() {
       const [data, model] = await Promise.all([getPersonas(), getModel()]);
       setLoaded({ state: "ready", data, model });
       setSelected(data.defaults.slice(0, data.limits.max_personas));
+      setPipes(data.pipelines?.length ? [data.default_pipeline ?? data.pipelines[0].id] : []);
     } catch {
       setLoaded({ state: "failed" });
     }
@@ -99,15 +105,24 @@ export function Demo() {
     [],
   );
 
-  const ask = (text: string, personas: string[] = selected, picked: Scenario | null = null) => {
+  const ask = (
+    text: string,
+    personas: string[] = selected,
+    picked: Scenario | null = null,
+    pipelines: string[] = pipes,
+  ) => {
     const trimmed = text.trim();
     if (loaded.state !== "ready" || trace.running || personas.length === 0) return;
     if (trimmed.length < loaded.data.limits.question_min_chars) return;
     setQuestion(trimmed);
     setAsked(trimmed);
     setScenario(picked);
-    dispatch({ type: "ask", at: performance.now(), personas });
-    void run("/api/ask", { question: trimmed, personas });
+    dispatch({ type: "ask", at: performance.now(), personas, pipelines });
+    void run("/api/ask", {
+      question: trimmed,
+      personas,
+      ...(pipelines.length > 0 && { pipelines }),
+    });
   };
 
   const pickScenario = (picked: Scenario) => {
@@ -117,15 +132,26 @@ export function Demo() {
       .map((p) => p.id)
       .filter((id) => known.has(id))
       .slice(0, loaded.data.limits.max_personas);
+    // A scenario keeps its people; the pipelines give way to the per-request answer cap.
+    const fit = Math.max(1, Math.floor(answerCap / Math.max(1, personas.length)));
+    const pipelines = pipes.slice(0, fit);
     setSelected(personas);
-    ask(picked.ask, personas, picked);
+    setPipes(pipelines);
+    ask(picked.ask, personas, picked, pipelines);
   };
 
   const unshare = (itemId: string, personaId: string) => {
     if (trace.running) return;
     const personas = trace.shown;
-    dispatch({ type: "unshare", at: performance.now(), personas, itemId, personaId });
-    void run("/api/unshare", { question: asked, personas, item_id: itemId, persona_id: personaId });
+    const pipelines = trace.pipelines;
+    dispatch({ type: "unshare", at: performance.now(), personas, pipelines, itemId, personaId });
+    void run("/api/unshare", {
+      question: asked,
+      personas,
+      item_id: itemId,
+      persona_id: personaId,
+      ...(pipelines.length > 0 && { pipelines }),
+    });
   };
 
   const personas = useMemo(
@@ -134,6 +160,16 @@ export function Demo() {
   );
   const byId = useMemo(() => new Map(personas.map((p) => [p.id, p])), [personas]);
   const limits = loaded.state === "ready" ? loaded.data.limits : null;
+  const offered = useMemo<Pipeline[]>(
+    () => (loaded.state === "ready" ? (loaded.data.pipelines ?? []) : []),
+    [loaded],
+  );
+  const pipeName = useMemo(() => {
+    const names = new Map(offered.map((p) => [p.id, p.label]));
+    return (id: string | null) => (id ? (names.get(id)?.[lang] ?? id) : null);
+  }, [offered, lang]);
+  const answerCap = limits?.max_answers ?? Number.POSITIVE_INFINITY;
+  const each = Math.max(1, pipes.length);
 
   return (
     <>
@@ -205,12 +241,29 @@ export function Demo() {
               lang={lang}
               personas={personas}
               selected={selected}
-              max={loaded.data.limits.max_personas}
+              max={Math.min(loaded.data.limits.max_personas, Math.floor(answerCap / each))}
               disabled={trace.running}
               onChange={setSelected}
             />
+            {offered.length > 0 && (
+              <PipelinePicker
+                lang={lang}
+                pipelines={offered}
+                selected={pipes}
+                defaultId={loaded.data.default_pipeline ?? null}
+                max={Math.min(
+                  loaded.data.limits.max_pipelines ?? 1,
+                  Math.floor(answerCap / Math.max(1, selected.length)),
+                )}
+                disabled={trace.running}
+                onChange={setPipes}
+              />
+            )}
             <p className={styles.limits}>
               {t(lang, "pickUpTo", { n: loaded.data.limits.max_personas })}{" "}
+              {offered.length > 0 &&
+                Number.isFinite(answerCap) &&
+                `${t(lang, "answerCap", { n: answerCap, asked: selected.length * each })} `}
               {t(lang, "limits", { answers: loaded.data.limits.answers_per_10_min })}
             </p>
           </>
@@ -235,12 +288,13 @@ export function Demo() {
           trace={trace}
           now={now}
           byId={byId}
+          pipeName={offered.length > 0 ? pipeName : () => null}
           onUnshare={unshare}
         />
 
-        <DocMatrix lang={lang} rows={trace.rows} byId={byId} />
+        <DocMatrix lang={lang} rows={trace.rows} byId={byId} pipeName={pipeName} />
 
-        <PipelineEvidence lang={lang} />
+        <PipelineEvidence lang={lang} live={offered.length > 0} />
 
         <footer className={styles.footer}>
           <section aria-labelledby="how">
@@ -355,9 +409,10 @@ function Waterfall(props: {
   trace: Trace;
   now: number;
   byId: Map<string, Persona>;
+  pipeName: (id: string | null) => string | null;
   onUnshare: (itemId: string, personaId: string) => void;
 }) {
-  const { lang, mock, trace, now, byId, onUnshare } = props;
+  const { lang, mock, trace, now, byId, pipeName, onUnshare } = props;
   const span = extent(trace, now);
   const ticks = axisTicks(span);
   const pct = (ms: number) => `${Math.min(100, (ms / span) * 100)}%`;
@@ -396,6 +451,7 @@ function Waterfall(props: {
               now={now}
               pct={pct}
               byId={byId}
+              pipeName={pipeName}
               firstName={firstName}
               unshared={trace.unshared}
               canUnshare={!trace.running}
@@ -415,12 +471,13 @@ function RowView(props: {
   now: number;
   pct: (ms: number) => string;
   byId: Map<string, Persona>;
+  pipeName: (id: string | null) => string | null;
   firstName: (id: string) => string;
   unshared: Trace["unshared"];
   canUnshare: boolean;
   onUnshare: (itemId: string, personaId: string) => void;
 }) {
-  const { lang, row, now, pct, byId, firstName, unshared, canUnshare, onUnshare } = props;
+  const { lang, row, now, pct, byId, pipeName, firstName, unshared, canUnshare, onUnshare } = props;
 
   if (row.kind === "pending" || row.kind === "queued") {
     const end = row.kind === "queued" && row.end !== null ? row.end : now;
@@ -435,6 +492,9 @@ function RowView(props: {
       <li className={styles.row} data-kind={row.kind}>
         <div className={styles.label}>
           <span className={styles.who}>{label}</span>
+          {persona && row.kind === "pending" && pipeName(row.pipeline) && (
+            <span className={styles.pipe}>{pipeName(row.pipeline)}</span>
+          )}
           {persona && <span className={styles.role}>{t(lang, "pending")}</span>}
         </div>
         <Track>
@@ -513,6 +573,7 @@ function RowView(props: {
     <li className={styles.row} data-kind="answer" data-state={state}>
       <div className={styles.label}>
         <span className={styles.who}>{name}</span>
+        {pipeName(row.pipeline) && <span className={styles.pipe}>{pipeName(row.pipeline)}</span>}
         <span className={styles.role}>
           {persona && personaTitle(lang, persona)}
           {row.phase === "after" && ` · ${t(lang, "after")}`}
@@ -543,6 +604,7 @@ function RowView(props: {
           canUnshare={canUnshare && row.phase === "first" && !row.superseded}
           onUnshare={(itemId) => onUnshare(itemId, row.personaId)}
         />
+        <StepBreakdown lang={lang} steps={row.steps} elapsed={row.end - row.start} />
       </div>
     </li>
   );
@@ -587,7 +649,7 @@ function AnswerBody(props: {
               <span className={styles.sourceN}>{item.n}</span>
               <span className={styles.sourceBody}>
                 <span className={styles.sourceTitle}>{item.title}</span>
-                <PathLine lang={lang} locations={item.locations} />
+                <PathLine lang={lang} locations={item.locations} doc={docLang(item.itemId)} />
                 <span className={styles.sourceMeta}>
                   {t(lang, "updated", { date: formatDate(lang, item.updated) })}
                 </span>

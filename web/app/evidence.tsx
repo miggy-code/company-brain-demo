@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import type { Copy, Lang } from "@/lib/api";
-import { EVIDENCE, positions, RANKINGS, type Interval, type Ranking } from "@/lib/evidence";
+import { docLang, EVIDENCE, positions, RANKINGS, type Interval, type Ranking } from "@/lib/evidence";
 import { t } from "./i18n";
+import { LangTag } from "./path";
 import styles from "./evidence.module.css";
 
 const REPO = "https://github.com/miggy-code/company-brain-demo";
@@ -78,7 +79,7 @@ function IntervalCell({ value }: { value: Interval }) {
   );
 }
 
-export function PipelineEvidence({ lang }: { lang: Lang }) {
+export function PipelineEvidence({ lang, live }: { lang: Lang; live: boolean }) {
   const [picked, setPicked] = useState(EVIDENCE.questions[0].id);
   const q = EVIDENCE.questions.find((x) => x.id === picked) ?? EVIDENCE.questions[0];
   const commit = EVIDENCE.commit.slice(0, 7);
@@ -155,6 +156,8 @@ export function PipelineEvidence({ lang }: { lang: Lang }) {
         })}
       </p>
 
+      <CrossLanguage lang={lang} />
+
       <h3 className={styles.h3}>{t(lang, "walkTitle")}</h3>
       <p className={styles.lede}>{t(lang, "walkLede")}</p>
       <div className={styles.tabs} role="tablist" aria-label={t(lang, "walkTitle")}>
@@ -201,6 +204,7 @@ export function PipelineEvidence({ lang }: { lang: Lang }) {
                     return (
                       <li key={i} data-expected={expected || undefined}>
                         <span className={styles.rank}>{i + 1}</span>
+                        <LangTag lang={lang} doc={docLang(id)} />
                         <span className={styles.itemTitle} title={item?.location}>
                           {item?.title ?? id}
                         </span>
@@ -213,8 +217,75 @@ export function PipelineEvidence({ lang }: { lang: Lang }) {
             );
           })}
         </div>
-        <p className={styles.footnote}>{t(lang, "walkFootnote")}</p>
+        <p className={styles.footnote}>{t(lang, live ? "walkFootnoteLive" : "walkFootnote")}</p>
       </div>
     </section>
   );
 }
+
+/** The same recorded runs, split by whether the question is in its documents' language. */
+function CrossLanguage({ lang }: { lang: Lang }) {
+  const n = EVIDENCE.by_language.keyword;
+  const en = Object.values(EVIDENCE.languages).filter((l) => l === "en").length;
+  return (
+    <>
+      <h3 className={styles.h3}>{t(lang, "crossTitle")}</h3>
+      <p className={styles.lede}>
+        {t(lang, "crossLede", { en, total: Object.keys(EVIDENCE.languages).length, cross: n.cross.recall_at_8.n })}
+      </p>
+      <div className={styles.tableWrap}>
+        <table className={styles.table}>
+          <caption className="sr-only">{t(lang, "crossTitle")}</caption>
+          <thead>
+            <tr>
+              <th scope="col">{t(lang, "pipeCol")}</th>
+              <th scope="col">{t(lang, "crossSame", { n: n.same.recall_at_8.n })}</th>
+              <th scope="col">{t(lang, "crossRecall", { n: n.cross.recall_at_8.n })}</th>
+              <th scope="col">{t(lang, "crossMrr")}</th>
+              <th scope="col">{t(lang, "crossFnf")}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {RANKINGS.map((r) => {
+              const s = EVIDENCE.by_language[r];
+              return (
+                <tr key={r} data-production={r === "hybrid_rerank" || undefined}>
+                  <th scope="row">
+                    <span className={styles.pipeName}>{NAMES[r][lang]}</span>
+                    {r === "hybrid_rerank" && <span className={styles.badge}>{t(lang, "inDemo")}</span>}
+                    <span className={styles.pipeHow}>{CROSS[r][lang]}</span>
+                  </th>
+                  <IntervalCell value={s.same.recall_at_8} />
+                  <IntervalCell value={s.cross.recall_at_8} />
+                  <IntervalCell value={s.cross.mrr} />
+                  <IntervalCell value={s.cross.false_not_found} />
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className={styles.footnote}>{t(lang, "crossFootnote")}</p>
+    </>
+  );
+}
+
+// What each ranking does with a question in the other language, read from the table's rows.
+const CROSS: Record<Ranking, Copy> = {
+  keyword: {
+    en: "Shares few words with the other language: a third of the expected documents miss the top 8.",
+    es: "Comparte pocas palabras con el otro idioma: un tercio de los documentos esperados queda fuera del top 8.",
+  },
+  vector: {
+    en: "BGE-M3 puts both languages in one space, so meaning matches across them.",
+    es: "BGE-M3 pone ambos idiomas en un mismo espacio; el significado coincide entre ellos.",
+  },
+  hybrid: {
+    en: "Finds every document, but keyword noise pushes the right one down.",
+    es: "Encuentra todos los documentos, pero el ruido de palabras clave baja el correcto.",
+  },
+  hybrid_rerank: {
+    en: "The multilingual reranker reads question and passage together and restores the order.",
+    es: "El reranker multilingüe lee pregunta y pasaje juntos y recupera el orden.",
+  },
+};
