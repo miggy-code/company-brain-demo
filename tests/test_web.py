@@ -151,6 +151,17 @@ def test_personas_are_the_active_people_with_blurbs_defaults_and_questions(web: 
     assert body["defaults"] == ["cp-rosa", "cp-lucia", "cp-martin", "cp-jorge"]
     assert body["questions"][0]["es"] == SUGGESTED
     assert body["limits"]["max_personas"] == 4
+    assert body["limits"]["max_pipelines"] == 3
+    assert body["limits"]["max_answers"] == 6
+    assert [p["id"] for p in body["pipelines"]] == [
+        "hybrid",
+        "light_rerank",
+        "rerank_top10",
+        "cascade",
+        "hybrid_rerank",
+    ]
+    assert body["pipelines"][1]["label"]["en"] == "Light reranker"
+    assert body["default_pipeline"] == "hybrid_rerank"
 
 
 def test_health(web: Web) -> None:
@@ -174,6 +185,84 @@ def test_one_answer_per_persona_in_order_then_done(web: Web) -> None:
     assert PRICE_LIST in cited_items(lucia)
     assert PRICE_LIST not in cited_items(martin)
     assert lucia["elapsed_ms"] > 0
+
+
+# Comparing pipelines, and where each answer's time went
+
+STEPS_OF_AN_ANSWER = {
+    "permissions",
+    "agentgate:run_start",
+    "keyword",
+    "embed",
+    "vector",
+    "fetch",
+    "count",
+    "agentgate:decide",
+    "agentgate:model_proxy",
+    "panoptes:audit",
+    "agentgate:run_end",
+}
+
+
+def test_each_persona_answers_once_per_pipeline_with_its_steps(web: Web) -> None:
+    response = web.client.post(
+        "/api/ask",
+        json={
+            "question": PRICE_803,
+            "personas": ["cp-lucia", "cp-martin"],
+            "pipelines": ["hybrid", "cascade"],
+        },
+    )
+    answers = [data for name, data in events(response) if name == "answer"]
+
+    assert [(a["persona_id"], a["pipeline"]) for a in answers] == [
+        ("cp-lucia", "hybrid"),
+        ("cp-lucia", "cascade"),
+        ("cp-martin", "hybrid"),
+        ("cp-martin", "cascade"),
+    ]
+    for answer in answers:
+        assert answer["status"] == "ok"
+        names = [step["name"] for step in answer["steps"]]
+        assert set(names) >= STEPS_OF_AN_ANSWER, names
+        # Steps are named by what ran, never by what was asked or found.
+        assert set(names) - STEPS_OF_AN_ANSWER <= {"rerank:light", "rerank:index"}
+        assert sum(step["ms"] for step in answer["steps"]) <= answer["elapsed_ms"] + 1
+        assert all(step["calls"] >= 1 for step in answer["steps"])
+    cascade = answers[1]["steps"]
+    assert [s["name"] for s in cascade if s["name"].startswith("rerank")] == [
+        "rerank:light",
+        "rerank:index",
+    ]
+    assert not any(s["name"].startswith("rerank") for s in answers[0]["steps"])
+
+
+def test_without_pipelines_every_answer_is_the_production_one(web: Web) -> None:
+    [(_, answer), _done] = events(ask(web, PRICE_803, ["cp-lucia"]))
+    assert answer["pipeline"] == "hybrid_rerank"
+
+
+def test_every_pipeline_cites_only_the_personas_ceiling(web: Web) -> None:
+    for pipelines in (["hybrid", "light_rerank", "rerank_top10"], ["cascade", "hybrid_rerank"]):
+        for group in (["cp-rosa", "cp-lucia"], ["cp-martin", "cp-jorge"]):
+            body = {"question": PRICE_803, "personas": group, "pipelines": pipelines}
+            for name, data in events(web.client.post("/api/ask", json=body)):
+                if name == "answer":
+                    assert data["status"] == "ok", data
+                    assert cited_items(data) <= visible(web.opened, data["persona_id"])
+
+
+def test_each_pipeline_answer_counts_against_the_limit(shared: DemoService) -> None:
+    client = _client(shared, answers_per_10_min=6)
+    body = {
+        "question": PRICE_803,
+        "personas": ["cp-rosa", "cp-lucia", "cp-martin"],
+        "pipelines": ["hybrid", "light_rerank"],
+    }
+
+    assert client.post("/api/ask", json=body).status_code == 200
+    over = client.post("/api/ask", json={"question": PRICE_803, "personas": ["cp-rosa"]})
+    assert over.status_code == 429
 
 
 def test_every_persona_cites_only_its_own_ceiling(web: Web) -> None:
@@ -327,10 +416,10 @@ def test_a_persona_that_fails_on_the_database_does_not_fail_the_next(
     tools = web.service._tools
     real = tools.ask
 
-    def ask(caller: Any, question: str) -> Any:
+    def ask(caller: Any, question: str, **options: Any) -> Any:
         if caller.person_id == "cp-rosa":
             web.opened.conn.execute("SELECT * FROM no_such_table")
-        return real(caller, question)
+        return real(caller, question, **options)
 
     monkeypatch.setattr(tools, "ask", ask)
     answers = [data for name, data in events(ask_(web)) if name == "answer"]
@@ -432,6 +521,20 @@ def test_a_spoofed_forwarded_header_does_not_buy_more_answers(shared: DemoServic
         },
         {"question": PRICE_803, "personas": ["cp-rosa", "cp-rosa"]},
         {"question": PRICE_803, "personas": ["cp-rosa"], "as": "cp-jorge"},
+        {"question": PRICE_803, "personas": ["cp-rosa"], "pipelines": []},
+        {"question": PRICE_803, "personas": ["cp-rosa"], "pipelines": ["keyword"]},
+        {"question": PRICE_803, "personas": ["cp-rosa"], "pipelines": ["cascade", "cascade"]},
+        {"question": PRICE_803, "personas": ["cp-rosa"], "pipelines": ["nope"]},
+        {
+            "question": PRICE_803,
+            "personas": ["cp-rosa"],
+            "pipelines": ["hybrid", "cascade", "light_rerank", "rerank_top10"],
+        },
+        {
+            "question": PRICE_803,
+            "personas": ["cp-rosa", "cp-diego", "cp-lucia"],
+            "pipelines": ["hybrid", "cascade", "light_rerank"],
+        },
     ],
 )
 def test_invalid_bodies_are_refused_without_echoing_them(web: Web, body: dict[str, Any]) -> None:
@@ -528,5 +631,10 @@ def test_the_models_are_loaded_before_the_first_visitor(
 
     warmed: list[bool] = []
     monkeypatch.setattr(Searcher, "warm", lambda self: warmed.append(True))
-    with demo_service(casa_prado.business_id, casa_prado.businesses_dir, tmp_path, ModelMode.MOCK):
+    with demo_service(
+        casa_prado.business_id, casa_prado.businesses_dir, tmp_path, ModelMode.MOCK
+    ) as service:
         assert warmed == [True]
+        # The host's log says where a cold start went, phase by phase.
+        assert list(service.startup) == ["database_and_world", "model_proxy", "reconcile", "models"]
+        assert all(seconds >= 0 for seconds in service.startup.values())

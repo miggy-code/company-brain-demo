@@ -25,6 +25,8 @@ from typing import Any
 
 from panoptes.db import AuditDB
 
+from brain.trace import span
+
 AGENT_TYPE = "company_brain"
 NAMESPACE = "brain"
 SCHEMA_VERSION = 5
@@ -109,4 +111,5 @@ class AuditTrail:
             "context": {"schema_version": SCHEMA_VERSION},
             "attributes": {"business": self._business, **details},
         }
-        return str(self._db.insert_event(event, strict=True, strict_paths=_STRICT_PATHS))
+        with span("panoptes:audit"):
+            return str(self._db.insert_event(event, strict=True, strict_paths=_STRICT_PATHS))

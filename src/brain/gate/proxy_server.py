@@ -38,6 +38,7 @@ from brain.gate.session import (
 )
 from brain.identity.people import Person
 from brain.tenancy.config import ModelConfig
+from brain.trace import span
 
 # A run lives for one tool call or one question, so its token needs far less than the
 # server's one-hour default; this bounds a token a crashed brain leaves behind.
@@ -95,7 +96,8 @@ class ProxyServer:
     @contextmanager
     def _run(self, start: Callable[[], RunStart]) -> Iterator[ModelSession]:
         try:
-            run = start()
+            with span("agentgate:run_start"):
+                run = start()
         except ControlError as exc:
             raise AccessRefused(exc.reason) from None
         try:
@@ -109,7 +111,8 @@ class ProxyServer:
                 model=self.model,
             )
         finally:
-            self.control.end_run(run.run_id)
+            with span("agentgate:run_end"):
+                self.control.end_run(run.run_id)
 
 
 @contextmanager

@@ -51,7 +51,7 @@ def test_every_ranking_retrieves_only_within_the_askers_ceiling(opened: OpenBusi
 
     rows = retrieval_rows(opened, golden, list(Ranking))
 
-    assert len(rows) == 4
+    assert len(rows) == len(Ranking)
     assert all("cp-drive-mirador-agreement" not in r.items for r in rows)
     assert all(r.recall == 0.0 for r in rows)
 

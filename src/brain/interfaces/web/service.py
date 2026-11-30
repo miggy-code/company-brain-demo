@@ -23,7 +23,7 @@ unshare, and the CPU-bound models serve one request at a time.
 import logging
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import date
 from decimal import Decimal
@@ -48,7 +48,9 @@ from brain.interfaces.mcp.tools import AskOut, Tools, VerifiedCaller
 from brain.interfaces.web.demo import DemoConfig, load_demo
 from brain.interfaces.web.personas import PersonaSigner
 from brain.runtime import ModelMode, OpenBusiness, open_business, serve_runs
+from brain.search.query import PRODUCTION, Ranking
 from brain.tenancy.database import connect
+from brain.trace import recording
 
 log = logging.getLogger("brain.web")
 
@@ -84,12 +86,25 @@ class Queued(_Event):
     kind: Literal["queued"] = "queued"
 
 
+class TraceStep(_Event):
+    """One step of a persona's answer: a fixed name, its time, and how often it ran."""
+
+    name: str
+    ms: float
+    calls: int
+
+
 class PersonaAnswer(_Event):
     kind: Literal["answer"] = "answer"
     persona_id: str
     status: Status
     answer: AskOut | None
     elapsed_ms: int
+    # The reranking pipeline this answer was retrieved with.
+    pipeline: Ranking = PRODUCTION
+    # Where the time went, in the order the steps first ran (`brain.trace`). The steps
+    # overlap nothing and leave out glue code, so they add up to less than `elapsed_ms`.
+    steps: list[TraceStep] = []
 
 
 class LostPerson(_Event):
@@ -150,6 +165,8 @@ class DemoService:
         self.mode = mode
         self.poll_interval = poll_interval
         self._lock_timeout = lock_timeout
+        # Seconds per start-up phase (set by `demo_service`).
+        self.startup: dict[str, float] = {}
         self._tools = Tools(opened, server)
         self._lock = threading.Lock()
         self._max_waiting = MAX_WAITING
@@ -183,18 +200,21 @@ class DemoService:
         question: str,
         persona_ids: list[str],
         *,
+        pipelines: Sequence[Ranking] = (PRODUCTION,),
         cancelled: Callable[[], bool] = lambda: False,
     ) -> Iterator[Event]:
-        """One answer per persona, in order. Stops between personas once `cancelled()`."""
+        """One answer per persona and pipeline, persona by persona. Stops between answers
+        once `cancelled()`."""
         with self._turn() as waited:
             for event in waited:
                 yield event
                 if isinstance(event, Failed):
                     return
             for persona_id in persona_ids:
-                if cancelled():
-                    return
-                yield self._answer(persona_id, question)
+                for pipeline in pipelines:
+                    if cancelled():
+                        return
+                    yield self._answer(persona_id, question, pipeline)
 
     def unshare(
         self,
@@ -203,6 +223,7 @@ class DemoService:
         question: str,
         persona_ids: list[str],
         *,
+        pipelines: Sequence[Ranking] = (PRODUCTION,),
         cancelled: Callable[[], bool] = lambda: False,
     ) -> Iterator[Event]:
         """One unshare episode (see the module docstring). The restore runs however the
@@ -247,8 +268,9 @@ class DemoService:
                         bound_seconds=bound,
                     )
                     for shown in persona_ids:
-                        if shown in lost and not cancelled():
-                            yield self._answer(shown, question)
+                        for pipeline in pipelines:
+                            if shown in lost and not cancelled():
+                                yield self._answer(shown, question, pipeline)
                 finally:
                     restored = self._restore(feed)
             yield Restored(items=restored)
@@ -303,7 +325,18 @@ class DemoService:
                 finally:
                     self._lock.release()
 
-    def _answer(self, persona_id: str, question: str) -> PersonaAnswer:
+    def _answer(
+        self, persona_id: str, question: str, pipeline: Ranking = PRODUCTION
+    ) -> PersonaAnswer:
+        with recording() as steps:
+            answered = self._answer_untraced(persona_id, question, pipeline)
+        return answered.model_copy(
+            update={
+                "steps": [TraceStep(name=s.name, ms=round(s.ms, 1), calls=s.calls) for s in steps]
+            }
+        )
+
+    def _answer_untraced(self, persona_id: str, question: str, pipeline: Ranking) -> PersonaAnswer:
         started = time.monotonic()
         status: Status = "ok"
         out: AskOut | None = None
@@ -312,7 +345,7 @@ class DemoService:
             if person is None:
                 raise AccessRefused("not_a_persona")
             caller = VerifiedCaller(token=self.signer.assertion(person), person_id=person.id)
-            out = self._tools.ask(caller, question)
+            out = self._tools.ask(caller, question, ranking=pipeline)
         except AccessRefused as exc:
             log.warning("%s: access refused (%s)", persona_id, exc.reason)
             status = "refused"
@@ -325,7 +358,9 @@ class DemoService:
             # A failed statement aborts the shared transaction; the next persona starts clean.
             self.opened.conn.rollback()
         elapsed = max(1, round((time.monotonic() - started) * 1000))
-        return PersonaAnswer(persona_id=persona_id, status=status, answer=out, elapsed_ms=elapsed)
+        return PersonaAnswer(
+            persona_id=persona_id, status=status, answer=out, elapsed_ms=elapsed, pipeline=pipeline
+        )
 
     def _observe_gone(
         self, feed: psycopg.Connection, revocation: Revocation, bound: float
@@ -441,8 +476,19 @@ def demo_service(
     poll_interval: float = 0.25,
 ) -> Iterator[DemoService]:
     """The demo for one business: agentgate's proxy server trusting only the persona signer,
-    each run capped, the day's spend lowered to `day_usd`, and ACLs reconciled at start."""
+    each run capped, the day's spend lowered to `day_usd`, and ACLs reconciled at start.
+    `service.startup` holds each start-up phase's seconds, for the host's logs."""
+    phases: dict[str, float] = {}
+    clock = time.monotonic()
+
+    def lap(phase: str) -> None:
+        nonlocal clock
+        now = time.monotonic()
+        phases[phase] = round(now - clock, 2)
+        clock = now
+
     with open_business(business_id, businesses_dir, data_dir, day_usd=day_usd) as opened:
+        lap("database_and_world")
         require_week_zero(opened.conn)
         demo = load_demo(opened.paths.demo_file, {p.id for p in opened.directory})
         signer = PersonaSigner(opened.business.id, opened.paths.data / "identity" / "personas")
@@ -454,7 +500,11 @@ def demo_service(
             max_usd=RUN_MAX_USD,
             max_calls=RUN_MAX_CALLS,
         ) as server:
+            lap("model_proxy")
             service = DemoService(opened, server, signer, demo, mode, poll_interval=poll_interval)
             service.reconcile()
+            lap("reconcile")
             opened.searcher.warm()
+            lap("models")
+            service.startup = phases
             yield service

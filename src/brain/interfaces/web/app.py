@@ -29,9 +29,16 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from brain.interfaces.web.demo import MAX_PERSONAS, Copy
+from brain.interfaces.web.demo import (
+    MAX_ANSWERS,
+    MAX_PERSONAS,
+    MAX_PIPELINES,
+    PIPELINE_COPY,
+    Copy,
+)
 from brain.interfaces.web.limits import RateLimiter, Window, client_ip
 from brain.interfaces.web.service import DemoService, Event, Failed
+from brain.search.query import PIPELINES, PRODUCTION, Ranking
 from brain.tenancy.config import Slug
 
 log = logging.getLogger("brain.web")
@@ -68,12 +75,26 @@ class AskIn(BaseModel):
 
     question: Question
     personas: Annotated[list[Slug], Field(min_length=1, max_length=MAX_PERSONAS)]
+    # Reranking pipelines to compare; each persona answers once per pipeline.
+    pipelines: Annotated[list[Ranking], Field(min_length=1, max_length=MAX_PIPELINES)] = [
+        PRODUCTION
+    ]
 
     @model_validator(mode="after")
     def _distinct(self) -> Self:
         if len(set(self.personas)) != len(self.personas):
             raise ValueError("a persona is listed twice")
+        if len(set(self.pipelines)) != len(self.pipelines):
+            raise ValueError("a pipeline is listed twice")
+        if not set(self.pipelines) <= set(PIPELINES):
+            raise ValueError("not a demo pipeline")
+        if len(self.personas) * len(self.pipelines) > MAX_ANSWERS:
+            raise ValueError("too many answers in one request")
         return self
+
+    @property
+    def answers(self) -> int:
+        return len(self.personas) * len(self.pipelines)
 
 
 class UnshareIn(AskIn):
@@ -89,8 +110,16 @@ class PersonaOut(BaseModel):
     blurb: Copy
 
 
+class PipelineOut(BaseModel):
+    id: str
+    label: Copy
+    about: Copy
+
+
 class LimitsOut(BaseModel):
     max_personas: int
+    max_pipelines: int
+    max_answers: int
     question_min_chars: int
     question_max_chars: int
     answers_per_10_min: int
@@ -103,6 +132,8 @@ class PersonasOut(BaseModel):
     personas: list[PersonaOut]
     defaults: list[str]
     questions: list[Copy]
+    pipelines: list[PipelineOut]
+    default_pipeline: str
     limits: LimitsOut
 
 
@@ -153,12 +184,12 @@ def create_app(service: DemoService, settings: WebSettings) -> FastAPI:
 
     def checked_ask(body: AskIn, request: Request) -> AskIn:
         known(body.personas)
-        charge(request, {"answers": len(body.personas)})
+        charge(request, {"answers": body.answers})
         return body
 
     def checked_unshare(body: UnshareIn, request: Request) -> UnshareIn:
         known([*body.personas, body.persona_id])
-        charge(request, {"unshares": 1, "answers": len(body.personas)})
+        charge(request, {"unshares": 1, "answers": body.answers})
         return body
 
     @app.get("/api/health")
@@ -180,8 +211,14 @@ def create_app(service: DemoService, settings: WebSettings) -> FastAPI:
             ],
             defaults=[p for p in service.demo.defaults if p in ids],
             questions=list(service.demo.questions),
+            pipelines=[
+                PipelineOut(id=p.id.value, label=p.label, about=p.about) for p in PIPELINE_COPY
+            ],
+            default_pipeline=PRODUCTION.value,
             limits=LimitsOut(
                 max_personas=MAX_PERSONAS,
+                max_pipelines=MAX_PIPELINES,
+                max_answers=MAX_ANSWERS,
                 question_min_chars=QUESTION_MIN,
                 question_max_chars=QUESTION_MAX,
                 answers_per_10_min=settings.answers_per_10_min,
@@ -193,14 +230,21 @@ def create_app(service: DemoService, settings: WebSettings) -> FastAPI:
     @app.post("/api/ask", response_class=EventSourceResponse)
     def ask(body: Annotated[AskIn, Depends(checked_ask)]) -> Iterator[ServerSentEvent]:
         yield from _stream(
-            lambda cancelled: service.ask(body.question, body.personas, cancelled=cancelled)
+            lambda cancelled: service.ask(
+                body.question, body.personas, pipelines=body.pipelines, cancelled=cancelled
+            )
         )
 
     @app.post("/api/unshare", response_class=EventSourceResponse)
     def unshare(body: Annotated[UnshareIn, Depends(checked_unshare)]) -> Iterator[ServerSentEvent]:
         yield from _stream(
             lambda cancelled: service.unshare(
-                body.item_id, body.persona_id, body.question, body.personas, cancelled=cancelled
+                body.item_id,
+                body.persona_id,
+                body.question,
+                body.personas,
+                pipelines=body.pipelines,
+                cancelled=cancelled,
             )
         )
 
