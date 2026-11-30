@@ -10,14 +10,13 @@ const copy = {
   es: {
     banner:
       "Datos sintéticos. Casa Prado, su gente, sus edificios y sus cifras son inventados para esta demostración.",
-    title: "Casa Prado · cerebro de empresa",
-    lede: "Haz una pregunta como varias personas de la empresa. Cada respuesta cita sus fuentes y usa solo lo que esa persona ya puede abrir.",
+    title: "Cerebro de empresa de Casa Prado",
+    lede: "Haz una pregunta como hasta cuatro personas de una inmobiliaria sintética. Cada respuesta cita sus fuentes y usa solo lo que esa persona ya puede abrir.",
     language: "English",
     languageLabel: "Ver en inglés",
     questionLabel: "Pregunta",
     ask: "Preguntar",
     asking: "Preguntando…",
-    suggested: "Prueba con",
     askAs: "Preguntar como",
     pickUpTo: "Elige de 1 a {n}.",
     limits: "Cada visitante tiene {answers} respuestas cada 10 minutos.",
@@ -64,6 +63,51 @@ const copy = {
       "Retirar publica un cambio de permisos en el feed de cambios; un worker lo aplica y la página mide cuándo deja de verse.",
       "Después, los permisos vuelven a su estado original para el siguiente visitante.",
     ],
+    scenariosTitle: "Escenarios",
+    scenariosLede: "Cada uno hace una pregunta como personas elegidas para que sus respuestas difieran por una razón concreta. Elige uno y mira las respuestas en vivo.",
+    expectAnswer: "responde con fuentes",
+    expectNotFound: "no encontrado",
+    gotFailed: "falló",
+    differs: "distinto de lo esperado",
+    person: "Persona",
+    why: "Acceso",
+    expected: "Esperado",
+    got: "Resultado",
+    askedInSpanish: "Preguntado en español, el idioma de los documentos:",
+    askedInEnglish: "Preguntado en inglés, el idioma del correo:",
+    ownTitle: "O pregunta lo tuyo",
+    mockNote: "Modelo simulado: cita los pasajes tal cual, en el idioma de los documentos (español), y solo cuando contienen todas las palabras de la pregunta. Con el modelo real, responde en el idioma de la pregunta.",
+    passages: "{list}",
+    matrixTitle: "Documentos detrás de estas respuestas",
+    matrixLede: "Cada fila es un documento citado; cada columna, una persona. La ruta muestra dónde vive el documento y qué pasajes se citaron.",
+    matrixCaveat: "Construido solo con lo que devolvieron las respuestas: un guion significa que la respuesta de esa persona no lo citó, no por qué.",
+    document: "Documento",
+    cellCited: "citado",
+    cellNotCited: "no citado",
+    cellNotFound: "respuesta no encontrada",
+    cellFailed: "la respuesta falló",
+    pipeTitle: "Pipelines de búsqueda, comparados en ejecuciones grabadas",
+    pipeLede: "La demo de arriba siempre usa búsqueda híbrida con reordenado. La suite de evaluación compara cuatro rankings con {n} preguntas sintéticas ({repeats} repeticiones, modelo {model} en vivo), cada una hecha como una persona que puede ver las fuentes esperadas. Todos buscan dentro del mismo filtro de permisos.",
+    pipeRecorded: "Grabado el {date}; no se vuelve a ejecutar aquí:",
+    pipeCaption: "Resultados de evaluación por ranking, con intervalos de 95 %",
+    pipeCol: "Ranking",
+    recall: "Recall@8",
+    recallHelp: "Parte de las fuentes esperadas que aparecen en los 8 primeros resultados",
+    mrrHelp: "Media del inverso de la posición de la primera fuente esperada",
+    correct: "Correctas",
+    falseNotFound: "Falso «no encontrado»",
+    searchP50: "Búsqueda p50",
+    inDemo: "en la demo",
+    pipeFootnote: "Medias con intervalos bootstrap del 95 % sobre preguntas. La corrección la califica el mismo modelo, así que puede preferirse a sí mismo. La búsqueda por palabras clave mide solo SQL; las otras incluyen los modelos BGE en CPU.",
+    rerunNote: "Repetido el {date} tras actualizar a agentgate 0.3, solo híbrida + reordenado: MRR {mrr}, correctas {correct}, USD por respuesta {before} → {after}.",
+    walkTitle: "Una pregunta, cuatro rankings",
+    walkLede: "Los 8 primeros pasajes que cada ranking dio a la misma pregunta, como se grabaron. Un documento puede ocupar varios puestos. Las fuentes esperadas van resaltadas.",
+    crossLang: "cruza idiomas",
+    askedAs: "Preguntado como {name}",
+    inSpanish: "en español",
+    inEnglish: "en inglés",
+    missing: "fuera del top 8",
+    walkFootnote: "Comparar pipelines con tu propia pregunta todavía no está en la demo en vivo; estas son filas de la evaluación grabada.",
     source: "Código y pruebas",
     seconds: "{n} s",
     minutes: "{n} min",
@@ -71,14 +115,13 @@ const copy = {
   en: {
     banner:
       "Synthetic data. Casa Prado, its people, buildings and figures are invented for this demo.",
-    title: "Casa Prado · company brain",
-    lede: "Ask one question as several people at the company. Each answer cites its sources and uses only what that person can already open.",
+    title: "Casa Prado company brain",
+    lede: "Ask one question as up to four people at a synthetic real estate company. Each answer cites its sources and uses only what that person can already open.",
     language: "Español",
     languageLabel: "Ver en español",
     questionLabel: "Question",
     ask: "Ask",
     asking: "Asking…",
-    suggested: "Try",
     askAs: "Ask as",
     pickUpTo: "Pick 1 to {n}.",
     limits: "Each visitor gets {answers} answers every 10 minutes.",
@@ -125,6 +168,51 @@ const copy = {
       "Unsharing publishes a permission change to the change feed; a worker applies it and the page measures when it stops being visible.",
       "Afterwards permissions go back to their original state for the next visitor.",
     ],
+    scenariosTitle: "Scenarios",
+    scenariosLede: "Each asks one question as people picked so their answers differ for a reason you can name. Pick one and watch the live answers.",
+    expectAnswer: "answers with sources",
+    expectNotFound: "not found",
+    gotFailed: "failed",
+    differs: "not what we saw",
+    person: "Person",
+    why: "Access",
+    expected: "Expected",
+    got: "Got",
+    askedInSpanish: "Asked in Spanish, the documents' language:",
+    askedInEnglish: "Asked in English, the email's language:",
+    ownTitle: "Or ask your own",
+    mockNote: "Simulated model: it quotes passages verbatim, in the documents' language (Spanish), and only when they hold every word of the question. The live model answers in the question's language.",
+    passages: "{list}",
+    matrixTitle: "Documents behind these answers",
+    matrixLede: "Each row is a cited document; each column, a person. The path shows where the document lives and which passages were cited.",
+    matrixCaveat: "Built only from what the answers returned: a dash means that person's answer did not cite it, not why.",
+    document: "Document",
+    cellCited: "cited",
+    cellNotCited: "not cited",
+    cellNotFound: "answer not found",
+    cellFailed: "answer failed",
+    pipeTitle: "Search pipelines, compared on recorded runs",
+    pipeLede: "The demo above always runs hybrid search with reranking. The eval suite compares four rankings on {n} synthetic questions ({repeats} repeats, {model} live), each asked as a person allowed to see the expected sources. All four search inside the same permission filter.",
+    pipeRecorded: "Recorded {date}; not re-run here:",
+    pipeCaption: "Eval results per ranking, with 95% intervals",
+    pipeCol: "Ranking",
+    recall: "Recall@8",
+    recallHelp: "Share of expected sources found in the top 8 results",
+    mrrHelp: "Mean reciprocal rank of the first expected source",
+    correct: "Correct",
+    falseNotFound: "False not-found",
+    searchP50: "Search p50",
+    inDemo: "in the demo",
+    pipeFootnote: "Means with 95% bootstrap intervals over questions. Correctness is graded by the answer model itself, so it may favor its own answers. Keyword search times SQL alone; the others include the BGE models on CPU.",
+    rerunNote: "Re-run {date} after upgrading to agentgate 0.3, hybrid + rerank only: MRR {mrr}, correct {correct}, USD per answer {before} → {after}.",
+    walkTitle: "One question, four rankings",
+    walkLede: "The top 8 passages each ranking returned for the same question, as recorded. One document can hold several places. Expected sources are highlighted.",
+    crossLang: "cross-language",
+    askedAs: "Asked as {name}",
+    inSpanish: "in Spanish",
+    inEnglish: "in English",
+    missing: "not in top 8",
+    walkFootnote: "Comparing pipelines on your own question isn't in the live demo yet; these are rows from the recorded eval.",
     source: "Code and tests",
     seconds: "{n} s",
     minutes: "{n} min",
@@ -170,12 +258,12 @@ function storedLang(): Lang {
   } catch {
     // Storage can be blocked; the browser's language decides.
   }
-  const preferred = navigator.languages?.find((l) => /^(es|en)\b/i.test(l)) ?? "es";
-  return preferred.toLowerCase().startsWith("en") ? "en" : "es";
+  const preferred = navigator.languages?.find((l) => /^(es|en)\b/i.test(l)) ?? "en";
+  return preferred.toLowerCase().startsWith("es") ? "es" : "en";
 }
 
-/** The page language as an external store, for useSyncExternalStore: Spanish on the server,
- * then the saved choice or the browser's language on the client. */
+/** The page language as an external store, for useSyncExternalStore: English on the server,
+ * then the saved choice or the browser's language on the client. English by default. */
 let current: Lang | null = null;
 const listeners = new Set<() => void>();
 
@@ -189,7 +277,7 @@ export const langStore = {
     return current;
   },
   server(): Lang {
-    return "es";
+    return "en";
   },
   set(lang: Lang): void {
     current = lang;
@@ -201,3 +289,17 @@ export const langStore = {
     for (const listener of listeners) listener();
   },
 };
+
+// The directory's titles are in Spanish; these are their English forms, by persona id.
+const TITLES_EN: Record<string, string> = {
+  "cp-rosa": "General manager",
+  "cp-diego": "Sales manager (projects and resale)",
+  "cp-lucia": "Sales agent",
+  "cp-martin": "Rentals agent",
+  "cp-carla": "Building administrator",
+  "cp-jorge": "Maintenance technician (Servitec Andino)",
+};
+
+export function personaTitle(lang: Lang, persona: { id: string; title: string }): string {
+  return lang === "en" ? (TITLES_EN[persona.id] ?? persona.title) : persona.title;
+}

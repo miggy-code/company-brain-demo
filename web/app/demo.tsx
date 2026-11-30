@@ -20,6 +20,7 @@ import {
   type PersonasOut,
 } from "@/lib/api";
 import { groupSources } from "@/lib/answer";
+import { SCENARIOS, type Scenario } from "@/lib/scenarios";
 import { extent, initialTrace, reduce, type Notice, type Row, type Trace } from "@/lib/trace";
 import {
   formatDate,
@@ -27,8 +28,13 @@ import {
   joinNames,
   langStore,
   list,
+  personaTitle,
   t,
 } from "./i18n";
+import { PipelineEvidence } from "./evidence";
+import { DocMatrix } from "./matrix";
+import { PathLine } from "./path";
+import { ScenarioBrief, ScenarioGrid } from "./scenarios";
 import styles from "./demo.module.css";
 
 const REPO = "https://github.com/miggy-code/company-brain-demo";
@@ -44,6 +50,7 @@ export function Demo() {
   const [selected, setSelected] = useState<string[]>([]);
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState("");
+  const [scenario, setScenario] = useState<Scenario | null>(null);
   const [trace, dispatch] = useReducer(reduce, initialTrace);
   const now = useClock(trace);
   const abort = useRef<AbortController | null>(null);
@@ -92,14 +99,26 @@ export function Demo() {
     [],
   );
 
-  const ask = (text: string) => {
+  const ask = (text: string, personas: string[] = selected, picked: Scenario | null = null) => {
     const trimmed = text.trim();
-    if (loaded.state !== "ready" || trace.running || selected.length === 0) return;
+    if (loaded.state !== "ready" || trace.running || personas.length === 0) return;
     if (trimmed.length < loaded.data.limits.question_min_chars) return;
     setQuestion(trimmed);
     setAsked(trimmed);
-    dispatch({ type: "ask", at: performance.now(), personas: selected });
-    void run("/api/ask", { question: trimmed, personas: selected });
+    setScenario(picked);
+    dispatch({ type: "ask", at: performance.now(), personas });
+    void run("/api/ask", { question: trimmed, personas });
+  };
+
+  const pickScenario = (picked: Scenario) => {
+    if (loaded.state !== "ready") return;
+    const known = new Set(loaded.data.personas.map((p) => p.id));
+    const personas = picked.personas
+      .map((p) => p.id)
+      .filter((id) => known.has(id))
+      .slice(0, loaded.data.limits.max_personas);
+    setSelected(personas);
+    ask(picked.ask, personas, picked);
   };
 
   const unshare = (itemId: string, personaId: string) => {
@@ -138,6 +157,18 @@ export function Demo() {
           </button>
         </header>
 
+        {loaded.state === "ready" && (
+          <ScenarioGrid
+            lang={lang}
+            scenarios={SCENARIOS}
+            byId={byId}
+            active={scenario?.id ?? null}
+            disabled={trace.running}
+            onPick={pickScenario}
+          />
+        )}
+
+        <h2 className={styles.ownTitle}>{t(lang, "ownTitle")}</h2>
         <form
           className={styles.ask}
           onSubmit={(event) => {
@@ -170,23 +201,6 @@ export function Demo() {
 
         {loaded.state === "ready" && (
           <>
-            <div className={styles.suggested}>
-              <span className={styles.suggestedLabel}>{t(lang, "suggested")}</span>
-              <ul>
-                {loaded.data.questions.map((q) => (
-                  <li key={q.es}>
-                    <button
-                      type="button"
-                      className={styles.chip}
-                      disabled={trace.running}
-                      onClick={() => ask(q[lang])}
-                    >
-                      {q[lang]}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
             <PersonaPicker
               lang={lang}
               personas={personas}
@@ -211,13 +225,22 @@ export function Demo() {
           </p>
         )}
 
+        {scenario && (
+          <ScenarioBrief lang={lang} scenario={scenario} byId={byId} rows={trace.rows} />
+        )}
+
         <Waterfall
           lang={lang}
+          mock={loaded.state === "ready" && loaded.model === "mock"}
           trace={trace}
           now={now}
           byId={byId}
           onUnshare={unshare}
         />
+
+        <DocMatrix lang={lang} rows={trace.rows} byId={byId} />
+
+        <PipelineEvidence lang={lang} />
 
         <footer className={styles.footer}>
           <section aria-labelledby="how">
@@ -316,7 +339,7 @@ function PersonaPicker(props: {
                   onChange={() => toggle(p.id)}
                 />
                 <span className={styles.personaName}>{p.name}</span>
-                <span className={styles.personaTitle}>{p.title}</span>
+                <span className={styles.personaTitle}>{personaTitle(lang, p)}</span>
               </label>
             </li>
           );
@@ -328,12 +351,13 @@ function PersonaPicker(props: {
 
 function Waterfall(props: {
   lang: Lang;
+  mock: boolean;
   trace: Trace;
   now: number;
   byId: Map<string, Persona>;
   onUnshare: (itemId: string, personaId: string) => void;
 }) {
-  const { lang, trace, now, byId, onUnshare } = props;
+  const { lang, mock, trace, now, byId, onUnshare } = props;
   const span = extent(trace, now);
   const ticks = axisTicks(span);
   const pct = (ms: number) => `${Math.min(100, (ms / span) * 100)}%`;
@@ -358,6 +382,7 @@ function Waterfall(props: {
       </div>
 
       {trace.notice && <NoticeLine lang={lang} notice={trace.notice} />}
+      {mock && rows.length > 0 && <p className={styles.mockNote}>{t(lang, "mockNote")}</p>}
 
       {rows.length === 0 ? (
         <p className={styles.empty}>{t(lang, "traceEmpty")}</p>
@@ -489,7 +514,7 @@ function RowView(props: {
       <div className={styles.label}>
         <span className={styles.who}>{name}</span>
         <span className={styles.role}>
-          {persona?.title}
+          {persona && personaTitle(lang, persona)}
           {row.phase === "after" && ` · ${t(lang, "after")}`}
           {row.superseded && ` · ${t(lang, "superseded")}`}
         </span>
@@ -562,9 +587,8 @@ function AnswerBody(props: {
               <span className={styles.sourceN}>{item.n}</span>
               <span className={styles.sourceBody}>
                 <span className={styles.sourceTitle}>{item.title}</span>
+                <PathLine lang={lang} locations={item.locations} />
                 <span className={styles.sourceMeta}>
-                  {item.locations[0]}
-                  {item.locations.length > 1 && ` +${item.locations.length - 1}`} ·{" "}
                   {t(lang, "updated", { date: formatDate(lang, item.updated) })}
                 </span>
               </span>

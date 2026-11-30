@@ -41,3 +41,29 @@ test("ask as two personas, unshare a cited source, watch it be forgotten, switch
   await expect(page.getByRole("note")).toContainText("Synthetic data");
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
+
+// Outcomes depend on the index (CI runs fake models), so this checks the flow, not who sees what.
+test("run a scenario in English, compare expected with got, walk the recorded rankings", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.addInitScript(() => window.localStorage.setItem("lang", "en"));
+  await page.goto("/");
+
+  await page.getByRole("button", { name: /Two named people only/ }).click();
+  const brief = page.getByRole("complementary", { name: "Two named people only" });
+  await expect(brief.getByRole("row")).toHaveCount(5);
+  const trace = page.getByRole("region", { name: "Trace" });
+  await expect(trace.locator('li[data-kind="answer"]')).toHaveCount(4, { timeout: 60_000 });
+  await expect(brief.getByText("…")).toHaveCount(0);
+  await expect(trace.getByText("Rentals agent").first()).toBeVisible();
+
+  const pipelines = page.getByRole("region", { name: /Search pipelines/ });
+  await expect(pipelines.getByRole("row", { name: /Hybrid \+ rerank/ })).toContainText("in the demo");
+  await pipelines.getByRole("tab", { name: /g54/ }).click();
+  await expect(pipelines.getByRole("tabpanel")).toContainText("Where reranking loses");
+
+  // Nothing on the page may scroll sideways at phone width.
+  const width = await page.evaluate(() => document.documentElement.scrollWidth);
+  expect(width).toBeLessThanOrEqual(390);
+});

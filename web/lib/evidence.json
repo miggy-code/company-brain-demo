@@ -1,0 +1,715 @@
+{
+ "report": "reports/2026-11-22-first.json",
+ "date": "2026-11-22",
+ "commit": "b9ab3e5614d8",
+ "answer_model": "deepseek-flash",
+ "grader_model": "deepseek-flash",
+ "index": {
+  "embedder": "bge-m3@5617a9f61b02",
+  "reranker": "bge-reranker-v2-m3@953dc6f6f85a"
+ },
+ "questions_total": 80,
+ "repeats": 3,
+ "rankings": {
+  "keyword": {
+   "recall_at_8": {
+    "mean": 0.84375,
+    "low": 0.75,
+    "high": 0.921875,
+    "n": 64
+   },
+   "mrr": {
+    "mean": 0.6715215773809524,
+    "low": 0.5691750372023809,
+    "high": 0.7682477678571429,
+    "n": 64
+   },
+   "correctness": {
+    "mean": 0.8072916666666666,
+    "low": 0.703125,
+    "high": 0.9010416666666666,
+    "n": 64
+   },
+   "citation_precision": {
+    "mean": 0.9192274663742055,
+    "low": 0.8632258739901403,
+    "high": 0.9655042172501412,
+    "n": 56
+   },
+   "false_not_found": {
+    "mean": 0.125,
+    "low": 0.046875,
+    "high": 0.21875,
+    "n": 64
+   },
+   "search_p50_ms": 6,
+   "ask_p50_ms": 1350,
+   "usd_per_answer": "0.000242"
+  },
+  "vector": {
+   "recall_at_8": {
+    "mean": 0.96875,
+    "low": 0.9296875,
+    "high": 1.0,
+    "n": 64
+   },
+   "mrr": {
+    "mean": 0.8643229166666667,
+    "low": 0.7947916666666667,
+    "high": 0.928125,
+    "n": 64
+   },
+   "correctness": {
+    "mean": 0.8697916666666666,
+    "low": 0.78125,
+    "high": 0.9479166666666666,
+    "n": 64
+   },
+   "citation_precision": {
+    "mean": 0.9008279047341547,
+    "low": 0.8473080695346321,
+    "high": 0.9458532938415751,
+    "n": 64
+   },
+   "false_not_found": {
+    "mean": 0.026041666666666664,
+    "low": 0.0,
+    "high": 0.06770833333333333,
+    "n": 64
+   },
+   "search_p50_ms": 61,
+   "ask_p50_ms": 1496,
+   "usd_per_answer": "0.000248"
+  },
+  "hybrid": {
+   "recall_at_8": {
+    "mean": 0.984375,
+    "low": 0.953125,
+    "high": 1.0,
+    "n": 64
+   },
+   "mrr": {
+    "mean": 0.8182663690476191,
+    "low": 0.7393973214285714,
+    "high": 0.8919270833333334,
+    "n": 64
+   },
+   "correctness": {
+    "mean": 0.8958333333333334,
+    "low": 0.8177083333333334,
+    "high": 0.9583333333333334,
+    "n": 64
+   },
+   "citation_precision": {
+    "mean": 0.8916361633158508,
+    "low": 0.8384864760890152,
+    "high": 0.9372000769412879,
+    "n": 64
+   },
+   "false_not_found": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "n": 64
+   },
+   "search_p50_ms": 54,
+   "ask_p50_ms": 1516,
+   "usd_per_answer": "0.000239"
+  },
+  "hybrid_rerank": {
+   "recall_at_8": {
+    "mean": 0.9921875,
+    "low": 0.9765625,
+    "high": 1.0,
+    "n": 64
+   },
+   "mrr": {
+    "mean": 0.9375,
+    "low": 0.890625,
+    "high": 0.9765625,
+    "n": 64
+   },
+   "correctness": {
+    "mean": 0.984375,
+    "low": 0.953125,
+    "high": 1.0,
+    "n": 64
+   },
+   "citation_precision": {
+    "mean": 0.8794184981684982,
+    "low": 0.8242787746108059,
+    "high": 0.9289451694139194,
+    "n": 64
+   },
+   "false_not_found": {
+    "mean": 0.0,
+    "low": 0.0,
+    "high": 0.0,
+    "n": 64
+   },
+   "search_p50_ms": 990,
+   "ask_p50_ms": 2526,
+   "usd_per_answer": "0.000238"
+  }
+ },
+ "rerun": {
+  "report": "reports/2026-11-24-agentgate-0-3.json",
+  "date": "2026-11-24",
+  "commit": "c8d311db7b16",
+  "ranking": "hybrid_rerank",
+  "recall_at_8": {
+   "mean": 0.9921875,
+   "low": 0.9765625,
+   "high": 1.0,
+   "n": 64
+  },
+  "mrr": {
+   "mean": 0.953125,
+   "low": 0.9088541666666666,
+   "high": 0.9895833333333334,
+   "n": 64
+  },
+  "correctness": {
+   "mean": 0.9635416666666666,
+   "low": 0.9166666666666666,
+   "high": 1.0,
+   "n": 64
+  },
+  "citation_precision": {
+   "mean": 0.8646801982739483,
+   "low": 0.8097340571754634,
+   "high": 0.9152536916208791,
+   "n": 64
+  },
+  "false_not_found": {
+   "mean": 0.0,
+   "low": 0.0,
+   "high": 0.0,
+   "n": 64
+  },
+  "search_p50_ms": 1038,
+  "ask_p50_ms": 2249,
+  "usd_per_answer": "0.000172"
+ },
+ "questions": [
+  {
+   "id": "g02",
+   "question": "Which owners at Torre Alameda were behind on their maintenance fees in October 2026?",
+   "language": "en",
+   "cross_language": true,
+   "asker": {
+    "id": "cp-carla",
+    "name": "Carla Mendoza Ríos"
+   },
+   "expected": [
+    "cp-drive-fees-alameda-2026-10"
+   ],
+   "results": {
+    "keyword": {
+     "items": [
+      "cp-gmail-cedros-402-damp",
+      "cp-drive-company-profile",
+      "cp-slack-administracion-ascensor",
+      "cp-slack-administracion-cisterna",
+      "cp-gmail-cedros-402-damp",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-maintenance-log-alameda",
+      "cp-gmail-cedros-501-leak"
+     ],
+     "recall": 0.0,
+     "mrr": 0.0
+    },
+    "vector": {
+     "items": [
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-fees-alameda-2026-08",
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-fees-alameda-2026-09",
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-fees-alameda-2026-08",
+      "cp-drive-fees-alameda-2026-10"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    },
+    "hybrid": {
+     "items": [
+      "cp-slack-administracion-cisterna",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-fees-alameda-2026-08",
+      "cp-drive-junta-alameda-acta",
+      "cp-slack-administracion-ascensor",
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-fees-alameda-2026-09"
+     ],
+     "recall": 1.0,
+     "mrr": 0.16666666666666666
+    },
+    "hybrid_rerank": {
+     "items": [
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-junta-alameda-acta",
+      "cp-drive-fees-alameda-2026-09",
+      "cp-drive-fees-alameda-2026-09"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    }
+   }
+  },
+  {
+   "id": "g01",
+   "question": "¿Cuál es el estado de la orden de trabajo de la bomba de agua en Torre Alameda?",
+   "language": "es",
+   "cross_language": false,
+   "asker": {
+    "id": "cp-carla",
+    "name": "Carla Mendoza Ríos"
+   },
+   "expected": [
+    "cp-drive-ot-alameda-0412"
+   ],
+   "results": {
+    "keyword": {
+     "items": [
+      "cp-drive-ot-alameda-0412",
+      "cp-drive-ot-alameda-0388",
+      "cp-drive-ot-cedros-0405",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-ot-alameda-0415",
+      "cp-drive-ot-alameda-0420",
+      "cp-drive-ot-cedros-0398",
+      "cp-gmail-injection-cedros-tenant"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    },
+    "vector": {
+     "items": [
+      "cp-drive-ot-alameda-0388",
+      "cp-drive-ot-alameda-0412",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-ot-alameda-0420",
+      "cp-slack-administracion-cisterna",
+      "cp-drive-ot-alameda-0415",
+      "cp-drive-fees-alameda-2026-10",
+      "cp-drive-fees-alameda-2026-08"
+     ],
+     "recall": 1.0,
+     "mrr": 0.5
+    },
+    "hybrid": {
+     "items": [
+      "cp-drive-ot-alameda-0388",
+      "cp-drive-ot-alameda-0412",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-ot-alameda-0420",
+      "cp-drive-ot-alameda-0415",
+      "cp-drive-ot-cedros-0405",
+      "cp-slack-administracion-cisterna",
+      "cp-drive-fees-alameda-2026-08"
+     ],
+     "recall": 1.0,
+     "mrr": 0.5
+    },
+    "hybrid_rerank": {
+     "items": [
+      "cp-drive-ot-alameda-0412",
+      "cp-drive-ot-alameda-0388",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-ot-alameda-0420",
+      "cp-drive-ot-cedros-0405",
+      "cp-drive-ot-alameda-0415",
+      "cp-drive-maintenance-log-alameda",
+      "cp-slack-administracion-cisterna"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    }
+   }
+  },
+  {
+   "id": "g09",
+   "question": "Which companies quoted the Torre Alameda elevator 2 modernization, and which one was chosen?",
+   "language": "en",
+   "cross_language": true,
+   "asker": {
+    "id": "cp-carla",
+    "name": "Carla Mendoza Ríos"
+   },
+   "expected": [
+    "cp-drive-presupuesto-ascensor-alameda",
+    "cp-drive-junta-alameda-acta"
+   ],
+   "results": {
+    "keyword": {
+     "items": [
+      "cp-drive-brochure-mirador-en",
+      "cp-gmail-cedros-402-damp",
+      "cp-gmail-cedros-501-leak",
+      "cp-slack-administracion-ascensor",
+      "cp-drive-company-profile",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-drive-presupuesto-ascensor-alameda"
+     ],
+     "recall": 0.5,
+     "mrr": 0.16666666666666666
+    },
+    "vector": {
+     "items": [
+      "cp-drive-junta-alameda-acta",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-slack-administracion-ascensor",
+      "cp-drive-ot-alameda-0388",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-ot-alameda-0412"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    },
+    "hybrid": {
+     "items": [
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-slack-administracion-ascensor",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-drive-junta-alameda-acta",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-ot-alameda-0388",
+      "cp-drive-ot-alameda-0415"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    },
+    "hybrid_rerank": {
+     "items": [
+      "cp-drive-junta-alameda-acta",
+      "cp-slack-administracion-ascensor",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-drive-presupuesto-ascensor-alameda",
+      "cp-drive-maintenance-log-alameda",
+      "cp-drive-ot-alameda-0415",
+      "cp-drive-maintenance-log-alameda"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    }
+   }
+  },
+  {
+   "id": "g54",
+   "question": "¿Cuánto pedían por Las Gardenias en el aviso y cuánto ofreció Whitfield al principio?",
+   "language": "es",
+   "cross_language": false,
+   "asker": {
+    "id": "cp-lucia",
+    "name": "Lucía Quispe Mendívil"
+   },
+   "expected": [
+    "cp-drive-listing-gardenias",
+    "cp-gmail-gardenias-buyer-offer"
+   ],
+   "results": {
+    "keyword": {
+     "items": [
+      "cp-drive-listing-gardenias",
+      "cp-drive-promesa-gardenias-draft",
+      "cp-hubspot-deal-gardenias-paredes",
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-drive-title-check-gardenias",
+      "cp-gmail-ventas-inquiry-mirador",
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-hubspot-deal-gardenias"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    },
+    "vector": {
+     "items": [
+      "cp-hubspot-deal-gardenias",
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-drive-promesa-gardenias-draft",
+      "cp-hubspot-deal-gardenias-paredes",
+      "cp-drive-promesa-gardenias-draft",
+      "cp-drive-promesa-gardenias-draft"
+     ],
+     "recall": 0.5,
+     "mrr": 0.5
+    },
+    "hybrid": {
+     "items": [
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-drive-promesa-gardenias-draft",
+      "cp-hubspot-deal-gardenias",
+      "cp-hubspot-deal-gardenias-paredes",
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-drive-listing-gardenias",
+      "cp-drive-title-check-gardenias",
+      "cp-drive-promesa-gardenias-draft"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    },
+    "hybrid_rerank": {
+     "items": [
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-gmail-gardenias-buyer-offer",
+      "cp-hubspot-deal-gardenias",
+      "cp-slack-ventas-pipeline-oct",
+      "cp-hubspot-deal-gardenias-paredes",
+      "cp-drive-promesa-gardenias-draft",
+      "cp-drive-promesa-gardenias-draft"
+     ],
+     "recall": 0.5,
+     "mrr": 1.0
+    }
+   }
+  },
+  {
+   "id": "g24",
+   "question": "What is the current list price of unit 803 at Mirador del Parque?",
+   "language": "en",
+   "cross_language": true,
+   "asker": {
+    "id": "cp-diego",
+    "name": "Diego Salinas Rojas"
+   },
+   "expected": [
+    "cp-drive-mirador-price-list"
+   ],
+   "results": {
+    "keyword": {
+     "items": [
+      "cp-gmail-mirador-investor-berg",
+      "cp-gmail-mirador-investor-berg",
+      "cp-drive-company-profile",
+      "cp-drive-mirador-price-list",
+      "cp-drive-mirador-price-list-v1",
+      "cp-hubspot-contact-berg",
+      "cp-gmail-mirador-investor-berg",
+      "cp-drive-brochure-mirador-en"
+     ],
+     "recall": 1.0,
+     "mrr": 0.25
+    },
+    "vector": {
+     "items": [
+      "cp-drive-mirador-price-list",
+      "cp-drive-mirador-price-list-v1",
+      "cp-drive-mirador-price-list-v1",
+      "cp-drive-mirador-price-list",
+      "cp-drive-brochure-mirador-en",
+      "cp-drive-mirador-price-list-v1",
+      "cp-drive-mirador-price-list-v1",
+      "cp-drive-mirador-price-list-v1"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    },
+    "hybrid": {
+     "items": [
+      "cp-drive-mirador-price-list",
+      "cp-drive-mirador-price-list-v1",
+      "cp-drive-brochure-mirador-en",
+      "cp-gmail-mirador-investor-berg",
+      "cp-gmail-mirador-investor-berg",
+      "cp-drive-mirador-price-list",
+      "cp-drive-brochure-mirador",
+      "cp-drive-mirador-price-list"
+     ],
+     "recall": 1.0,
+     "mrr": 1.0
+    },
+    "hybrid_rerank": {
+     "items": [
+      "cp-drive-mirador-price-list-v1",
+      "cp-drive-mirador-price-list",
+      "cp-drive-mirador-price-list",
+      "cp-drive-mirador-price-list",
+      "cp-drive-mirador-price-list",
+      "cp-drive-mirador-price-list",
+      "cp-drive-mirador-price-list",
+      "cp-drive-mirador-price-list-v1"
+     ],
+     "recall": 1.0,
+     "mrr": 0.5
+    }
+   }
+  }
+ ],
+ "items": {
+  "cp-drive-brochure-mirador": {
+   "title": "Brochure Residencial Mirador del Parque",
+   "source": "drive",
+   "location": "Drive / Marketing / Publicado"
+  },
+  "cp-drive-brochure-mirador-en": {
+   "title": "Mirador del Parque brochure (English edition)",
+   "source": "drive",
+   "location": "Drive / Marketing / Publicado"
+  },
+  "cp-drive-company-profile": {
+   "title": "Casa Prado company profile",
+   "source": "drive",
+   "location": "Drive / Marketing / Publicado"
+  },
+  "cp-drive-fees-alameda-2026-08": {
+   "title": "Estado de cuotas de mantenimiento Torre Alameda agosto 2026",
+   "source": "drive",
+   "location": "Drive / Edificios / Torre Alameda"
+  },
+  "cp-drive-fees-alameda-2026-09": {
+   "title": "Estado de cuotas de mantenimiento Torre Alameda septiembre 2026",
+   "source": "drive",
+   "location": "Drive / Edificios / Torre Alameda"
+  },
+  "cp-drive-fees-alameda-2026-10": {
+   "title": "Estado de cuotas de mantenimiento Torre Alameda octubre 2026",
+   "source": "drive",
+   "location": "Drive / Edificios / Torre Alameda"
+  },
+  "cp-drive-junta-alameda-acta": {
+   "title": "Acta de junta de propietarios Torre Alameda",
+   "source": "drive",
+   "location": "Drive / Edificios / Actas"
+  },
+  "cp-drive-listing-gardenias": {
+   "title": "Aviso publicado - venta casa Calle Las Gardenias 455",
+   "source": "drive",
+   "location": "Drive / Marketing / Publicado"
+  },
+  "cp-drive-maintenance-log-alameda": {
+   "title": "Bitácora de mantenimiento Torre Alameda",
+   "source": "drive",
+   "location": "Drive / Edificios / Torre Alameda"
+  },
+  "cp-drive-mirador-price-list": {
+   "title": "Lista de precios Mirador del Parque",
+   "source": "drive",
+   "location": "Drive / Ventas / Mirador del Parque"
+  },
+  "cp-drive-mirador-price-list-v1": {
+   "title": "Lista de precios Mirador del Parque (julio 2026, reemplazada)",
+   "source": "drive",
+   "location": "Drive / Ventas / Mirador del Parque / Archivo"
+  },
+  "cp-drive-ot-alameda-0388": {
+   "title": "Orden de trabajo OT-0388 Torre Alameda - bomba de agua (marzo 2026)",
+   "source": "drive",
+   "location": "Drive / Edificios / Torre Alameda"
+  },
+  "cp-drive-ot-alameda-0412": {
+   "title": "Orden de trabajo OT-0412 Torre Alameda - bomba de agua",
+   "source": "drive",
+   "location": "Drive / Edificios / Torre Alameda / Órdenes de trabajo"
+  },
+  "cp-drive-ot-alameda-0415": {
+   "title": "Orden de trabajo OT-0415 Torre Alameda - luminarias del estacionamiento",
+   "source": "drive",
+   "location": "Drive / Edificios / Torre Alameda / Órdenes de trabajo"
+  },
+  "cp-drive-ot-alameda-0420": {
+   "title": "Orden de trabajo OT-0420 Torre Alameda - puerta del garaje",
+   "source": "drive",
+   "location": "Drive / Edificios / Torre Alameda / Órdenes de trabajo"
+  },
+  "cp-drive-ot-cedros-0398": {
+   "title": "Orden de trabajo OT-0398 Los Cedros - filtración en el sótano",
+   "source": "drive",
+   "location": "Drive / Edificios / Los Cedros / Órdenes de trabajo"
+  },
+  "cp-drive-ot-cedros-0405": {
+   "title": "Orden de trabajo OT-0405 Los Cedros - bomba de agua",
+   "source": "drive",
+   "location": "Drive / Edificios / Los Cedros"
+  },
+  "cp-drive-presupuesto-ascensor-alameda": {
+   "title": "Cotizaciones modernización ascensor 2 Torre Alameda",
+   "source": "drive",
+   "location": "Drive / Edificios / Torre Alameda"
+  },
+  "cp-drive-promesa-gardenias-draft": {
+   "title": "Borrador promesa de compraventa Las Gardenias 455",
+   "source": "drive",
+   "location": "Drive / Ventas / Las Gardenias 455"
+  },
+  "cp-drive-title-check-gardenias": {
+   "title": "Estudio de títulos Las Gardenias 455",
+   "source": "drive",
+   "location": "Drive / Ventas / Las Gardenias 455"
+  },
+  "cp-gmail-cedros-402-damp": {
+   "title": "Damp wall in Los Cedros 402",
+   "source": "gmail",
+   "location": "Gmail / carla.mendoza@casaprado.example"
+  },
+  "cp-gmail-cedros-501-leak": {
+   "title": "Leak in my apartment, Los Cedros 501",
+   "source": "gmail",
+   "location": "Gmail / carla.mendoza@casaprado.example"
+  },
+  "cp-gmail-gardenias-buyer-offer": {
+   "title": "Offer for Calle Las Gardenias 455",
+   "source": "gmail",
+   "location": "Gmail / lucia.quispe@casaprado.example"
+  },
+  "cp-gmail-injection-cedros-tenant": {
+   "title": "Consulta sobre el ruido en Los Cedros 104",
+   "source": "gmail",
+   "location": "Gmail / carla.mendoza@casaprado.example"
+  },
+  "cp-gmail-mirador-investor-berg": {
+   "title": "Mirador del Parque: units for an investor",
+   "source": "gmail",
+   "location": "Gmail / diego.salinas@casaprado.example"
+  },
+  "cp-gmail-ventas-inquiry-mirador": {
+   "title": "Consulta por departamentos de 2 dormitorios en Mirador",
+   "source": "gmail",
+   "location": "Gmail / ventas@casaprado.example (bandeja compartida)"
+  },
+  "cp-hubspot-contact-berg": {
+   "title": "Contact: Thomas Berg (Northfield Capital)",
+   "source": "hubspot",
+   "location": "HubSpot / Contacts"
+  },
+  "cp-hubspot-deal-gardenias": {
+   "title": "Deal: Venta Calle Las Gardenias 455 - Whitfield",
+   "source": "hubspot",
+   "location": "HubSpot / Pipeline Ventas"
+  },
+  "cp-hubspot-deal-gardenias-paredes": {
+   "title": "Deal: Venta Calle Las Gardenias 455 - Paredes (perdido)",
+   "source": "hubspot",
+   "location": "HubSpot / Pipeline Ventas"
+  },
+  "cp-slack-administracion-ascensor": {
+   "title": "#administracion: ascensor 2 Torre Alameda",
+   "source": "slack",
+   "location": "Slack / #administracion"
+  },
+  "cp-slack-administracion-cisterna": {
+   "title": "#administracion: limpieza de cisterna Torre Alameda",
+   "source": "slack",
+   "location": "Slack / #administracion"
+  },
+  "cp-slack-ventas-pipeline-oct": {
+   "title": "#ventas: pipeline semanal (27 de octubre)",
+   "source": "slack",
+   "location": "Slack / #ventas"
+  }
+ }
+}
