@@ -35,6 +35,8 @@ from brain.gate.session import ModelSession
 from brain.identity.people import Person
 from brain.runtime import OpenBusiness, make_brain
 from brain.search.filters import PolicyFilter, acl_visible, permission_clause
+from brain.search.query import PRODUCTION, Ranking
+from brain.trace import span
 
 DEFAULT_K = 8
 MAX_K = 20
@@ -284,9 +286,12 @@ class Tools:
                 ]
             )
 
-    def ask(self, caller: Caller, question: str) -> AskOut:
+    def ask(self, caller: Caller, question: str, *, ranking: Ranking = PRODUCTION) -> AskOut:
+        """`ranking` orders what the caller may see (the demo's pipeline comparison); every
+        ranking runs the same permission predicate and decisions."""
         with self._call(caller) as call:
-            brain = make_brain(self._opened, call.person, call.session)
+            searcher = self._opened.searcher.ranked(ranking)
+            brain = make_brain(self._opened, call.person, call.session, searcher=searcher)
             asked = brain.ask(call.person, question)
             cited = set(asked.answer.cited)
             return AskOut(
@@ -314,7 +319,8 @@ class Tools:
     def _call(self, caller: Caller) -> Iterator[_Call]:
         """One call as `caller`, on a run started for it and ended after it."""
         with self._lock:
-            person = self._opened.directory.by_id(caller.person_id)
+            with span("permissions"):
+                person = self._opened.directory.by_id(caller.person_id)
             if person is None:
                 raise AccessRefused("unknown_person")
             run = (

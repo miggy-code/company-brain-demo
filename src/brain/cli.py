@@ -7,6 +7,7 @@ agentgate proxy process reads.
 
 import json
 import logging
+import os
 import signal
 import sys
 import tempfile
@@ -55,7 +56,13 @@ from brain.evals.report import write_readme as write_evals_readme
 from brain.gate.identity import BrainTokenVerifier, IssuerSpec, write_trust_configs
 from brain.gate.policy import GateError, InvariantError, open_business_world, prepare_world
 from brain.identity.people import load_directory, load_people
-from brain.ingest.embedding import BgeM3Embedder, Embedder, HashEmbedder
+from brain.ingest.embedding import (
+    BgeM3Embedder,
+    Embedder,
+    HashEmbedder,
+    cpu_quota,
+    fit_threads_to_cpu_quota,
+)
 from brain.ingest.index import index_models, rebuild_index, require_week_zero
 from brain.ingest.items import Item, load_items
 from brain.ingest.sync import Applier
@@ -72,7 +79,7 @@ from brain.redteam.report import write_baseline as write_baseline_file
 from brain.redteam.runner import Runner
 from brain.redteam.scenarios import load_decoys, load_scenarios
 from brain.runtime import ModelMode, OpenBusiness, open_business, open_run, serve_runs
-from brain.search.query import PRODUCTION, Hit, Ranking
+from brain.search.query import ABLATION, PIPELINES, PRODUCTION, Hit
 from brain.search.rerank import BgeReranker, IdentityReranker, Reranker
 from brain.sim.generate import storyline_events
 from brain.sim.report import format_simulation, sim_json
@@ -119,6 +126,7 @@ class Suite(StrEnum):
     GOLDEN = "golden"
     ABLATION = "ablation"
     RETRIEVAL = "retrieval"
+    PIPELINES = "pipelines"
     AGREEMENT = "agreement"
 
 
@@ -354,6 +362,17 @@ def web(
         ) as service:
             settings = WebSettings(allow_origin=allow_origin, trusted_proxies=trusted_proxies)
             typer.echo(f"persona demo API at http://{host}:{port} (page {allow_origin})", err=True)
+            # On a host the CPU quota is the evidence for reranker latency (docs/latency.md).
+            typer.echo(
+                f"cpus visible {os.cpu_count()}, cgroup quota {cpu_quota()},"
+                # torch is loaded only with the real models.
+                f" torch threads {fit_threads_to_cpu_quota() if 'torch' in sys.modules else '-'}",
+                err=True,
+            )
+            phases = ", ".join(
+                f"{name} {seconds:.1f}s" for name, seconds in service.startup.items()
+            )
+            typer.echo(f"start-up: {phases}", err=True)
             uvicorn.run(
                 create_app(service, settings),
                 host=host,
@@ -433,7 +452,8 @@ def evaluate(
 
     permissions: the person x canary suite. golden: the golden set with production ranking.
     ablation: the golden set over keyword, vector, hybrid and hybrid_rerank. retrieval:
-    search only, no model (the CI gate). agreement: grader vs hand labels.
+    search only, no model (the CI gate). pipelines: search only, no model, over the demo's
+    reranking pipelines (quality and search latency). agreement: grader vs hand labels.
     """
     paths = business_paths(business_id, businesses_dir, Path("data"))
     try:
@@ -473,13 +493,15 @@ def evaluate(
                 if not result.passed:
                     raise typer.Exit(code=1)
                 return
-            rankings = [PRODUCTION] if suite is Suite.GOLDEN else list(Ranking)
+            rankings = {Suite.GOLDEN: [PRODUCTION], Suite.PIPELINES: list(PIPELINES)}.get(
+                suite, list(ABLATION)
+            )
             n = len(golden.questions)
             typer.echo(f"{suite.value}: {n} questions, rankings {', '.join(rankings)}")
             retrieval = retrieval_rows(opened, golden, rankings)
             answers = []
             reps = 0
-            if suite is not Suite.RETRIEVAL:
+            if suite not in (Suite.RETRIEVAL, Suite.PIPELINES):
                 reps = repeats or (1 if suite is Suite.GOLDEN else 3)
                 typer.echo(f"model {mode.value}, {reps} repeat(s)")
                 answers = answer_rows(

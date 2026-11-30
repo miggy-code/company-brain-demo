@@ -16,6 +16,7 @@ from brain.search.filters import PolicyFilter, facts_key, permission_clause
 from brain.search.query import Ranking, Searcher, newer_versions_first
 from brain.search.rerank import IdentityReranker
 from brain.search.tokens import tokenize
+from brain.trace import recording
 
 ANA = frozenset({"anyone", "user:ana@x.example", "group:ventas@x.example"})
 LUIS = frozenset({"anyone", "user:luis@x.example"})
@@ -231,6 +232,104 @@ def test_only_hybrid_rerank_applies_the_reranker(scratch_db: psycopg.Connection)
     order = [h.item_id for h in hybrid.hits]
     assert order[0] == "best"
     assert [h.item_id for h in reranked.hits] == order[::-1]
+
+
+class Marking:
+    """Records the texts it scored; scores them in reverse of the order it is given."""
+
+    def __init__(self) -> None:
+        self.calls: list[list[str]] = []
+
+    def scores(self, query: str, texts: Sequence[str]) -> list[float]:
+        self.calls.append(list(texts))
+        return [float(n) for n in range(len(texts))]
+
+
+def _many(scratch_db: psycopg.Connection, n: int) -> None:
+    index(scratch_db, [doc(f"d{i:02}", f"renta mensual {i}", ["anyone"]) for i in range(n)])
+
+
+@pytest.mark.parametrize(
+    ("ranking", "index_pools", "light_pools"),
+    [
+        (Ranking.HYBRID, [], []),
+        (Ranking.HYBRID_RERANK, [30], []),
+        (Ranking.RERANK_TOP10, [10], []),
+        (Ranking.LIGHT_RERANK, [], [30]),
+        (Ranking.CASCADE, [10], [30]),
+    ],
+)
+def test_each_pipeline_reranks_its_own_pools(
+    scratch_db: psycopg.Connection,
+    ranking: Ranking,
+    index_pools: list[int],
+    light_pools: list[int],
+) -> None:
+    _many(scratch_db, 40)
+    big, light = Marking(), Marking()
+
+    Searcher(scratch_db, HashEmbedder(), big, light=light).search(
+        [ANA], allow("internal"), "renta mensual", ranking=ranking
+    )
+
+    assert [len(c) for c in big.calls] == index_pools
+    assert [len(c) for c in light.calls] == light_pools
+
+
+def test_the_cascade_gives_the_index_reranker_the_light_ones_top_ten(
+    scratch_db: psycopg.Connection,
+) -> None:
+    _many(scratch_db, 40)
+    big, light = Marking(), Marking()
+
+    result = Searcher(scratch_db, HashEmbedder(), big, light=light).search(
+        [ANA], allow("internal"), "renta mensual", ranking=Ranking.CASCADE
+    )
+
+    [light_texts] = light.calls
+    [big_texts] = big.calls
+    # The light stage reverses its 30, so its top 10 are its last 10, best first.
+    assert big_texts == light_texts[::-1][:10]
+    # The index stage reverses those again; the hits are its top 8.
+    assert [f"{h.item_title}\n{h.text}" for h in result.hits] == big_texts[::-1][:8]
+
+
+@pytest.mark.parametrize("ranking", list(Ranking))
+def test_no_reranker_sees_a_chunk_the_asker_may_not(
+    scratch_db: psycopg.Connection, ranking: Ranking
+) -> None:
+    index(
+        scratch_db,
+        [
+            doc("ok", "plan halcon jardín", ["anyone"]),
+            doc("no", "plan halcon plan halcon", ["user:luis@x.example"]),
+        ],
+    )
+    big, light = Marking(), Marking()
+
+    Searcher(scratch_db, HashEmbedder(), big, light=light).search(
+        [ANA], allow("internal"), "plan halcon", ranking=ranking
+    )
+
+    scored = [text for calls in (big.calls, light.calls) for c in calls for text in c]
+    assert not any("no\n" in text for text in scored)
+
+
+def test_a_traced_search_names_its_steps(scratch_db: psycopg.Connection) -> None:
+    _many(scratch_db, 12)
+    with recording() as steps:
+        Searcher(scratch_db, HashEmbedder(), Marking(), light=Marking()).search(
+            [ANA], allow("internal"), "renta mensual", ranking=Ranking.CASCADE
+        )
+    assert [s.name for s in steps] == [
+        "keyword",
+        "embed",
+        "vector",
+        "fetch",
+        "rerank:light",
+        "rerank:index",
+        "count",
+    ]
 
 
 class RecordingReranker:

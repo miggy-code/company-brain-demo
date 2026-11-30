@@ -13,7 +13,8 @@ import psycopg
 from agentgate.audit.panoptes import PanoptesSink
 from agentgate.world import World
 
-from brain.answer.models import answer_model
+from brain.answer.compose import Prompt
+from brain.answer.models import AnswerModel, answer_model
 from brain.answer.pipeline import Brain
 from brain.evals.mock_upstream import MockMode, mock_upstream
 from brain.gate.audit import AuditTrail
@@ -30,7 +31,7 @@ from brain.identity.people import Directory, Person, read_directory
 from brain.ingest.embedding import embedder_named
 from brain.ingest.index import index_models
 from brain.search.query import Searcher
-from brain.search.rerank import reranker_named
+from brain.search.rerank import light_reranker_for, reranker_named
 from brain.tenancy.config import (
     Business,
     BusinessPaths,
@@ -39,6 +40,7 @@ from brain.tenancy.config import (
     load_business,
 )
 from brain.tenancy.database import connect
+from brain.trace import span
 
 
 class ModelMode(StrEnum):
@@ -106,7 +108,12 @@ def open_business(
             world=world,
             policy=BusinessPolicy(world, business.id),
             conn=conn,
-            searcher=Searcher(conn, embedder_named(embedder), reranker_named(reranker)),
+            searcher=Searcher(
+                conn,
+                embedder_named(embedder),
+                reranker_named(reranker),
+                light=light_reranker_for(reranker),
+            ),
         )
 
 
@@ -201,6 +208,17 @@ def _provider(
     return mock.write_keys_file(scratch / "keys.json", model.provider.value), mock.url
 
 
+class _Timed:
+    """The answer model, its call timed as one trace step (`brain.trace`)."""
+
+    def __init__(self, model: AnswerModel) -> None:
+        self._model = model
+
+    def generate(self, prompt: Prompt, correlation_id: str) -> str | dict[str, object] | None:
+        with span("agentgate:model_proxy"):
+            return self._model.generate(prompt, correlation_id)
+
+
 def make_brain(
     opened: OpenBusiness,
     person: Person,
@@ -221,7 +239,7 @@ def make_brain(
         conn=opened.conn,
         searcher=opened.searcher if searcher is None else searcher,
         policy=opened.policy if policy is None else policy,
-        model=answer_model(session),
+        model=_Timed(answer_model(session)),
         audit=AuditTrail(
             sink.db if audit_db is None else audit_db, opened.business.id, session.run_id, person.id
         ),

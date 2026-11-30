@@ -3,6 +3,7 @@ entrypoint against a stand-in `brain`, and `deploy.sh plan`, which prints the co
 approved `apply` would run without running any of them."""
 
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -11,6 +12,20 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 ENTRYPOINT = ROOT / "deploy" / "backend" / "entrypoint.sh"
 DEPLOY = ROOT / "deploy" / "deploy.sh"
+
+
+@pytest.mark.skipif(shutil.which("gcloud") is None, reason="gcloud is not installed")
+def test_cloud_build_context_contains_backend_web_but_not_frontend() -> None:
+    result = subprocess.run(
+        ["gcloud", "meta", "list-files-for-upload"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    files = set(result.stdout.splitlines())
+    assert "src/brain/interfaces/web/app.py" in files
+    assert not any(path.startswith("web/") for path in files)
 
 
 def _entrypoint(tmp_path: Path, **env: str) -> subprocess.CompletedProcess[str]:
