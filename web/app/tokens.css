@@ -1,0 +1,45 @@
+/* Design tokens: the trace waterfall world. Cool near-white ground, ink, hairlines; blue for
+   spans; rust only for access withdrawn. */
+:root {
+  --ground: #f7f8f9;
+  --panel: #ffffff;
+  --ink: #15191e;
+  --ink-2: #39414a;
+  --muted: #5f6873;
+  --rule: #dde1e5;
+  --rule-strong: #c4cad1;
+  --span: #3a6ea5;
+  --span-ink: #2c5786;
+  --span-soft: #dfe8f2;
+  --rust: #b2452f;
+  --rust-ink: #9a3a27;
+  --rust-soft: #f7e6e1;
+  --wait: #8a6d1f;
+  --banner: #15191e;
+  --banner-ink: #eef1f4;
+
+  --font-sans: var(--font-public-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, "SFMono-Regular", Menlo, monospace;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-base: 0.9375rem;
+  --text-md: 1.0625rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.875rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+
+  --radius: 4px;
+  --gutter: clamp(16px, 4vw, 40px);
+  --label-col: 248px;
+  --time-col: 84px;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}

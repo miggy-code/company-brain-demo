@@ -8,8 +8,8 @@ personas:
       en: Owner and general manager. Sees almost everything the company shares with her.
   - id: cp-diego
     blurb:
-      es: Gerente comercial de proyectos y reventa.
-      en: Sales manager for new projects and resales.
+      es: Dirige ventas. Ve los precios, las separaciones y el pipeline de los proyectos.
+      en: Runs sales. Sees prices, reservations and the projects' pipeline.
   - id: cp-lucia
     blurb:
       es: Asesora de ventas. Ve los proyectos y la reventa, no los alquileres.
