@@ -9,3 +9,6 @@ __pycache__/
 .pytest_cache/
 # Per-business runtime state: agentgate store, Panoptes audit log, generated fixtures.
 data/
+
+# deploy settings (deploy.env.example is the template)
+deploy/deploy.env

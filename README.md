@@ -209,6 +209,40 @@ A refused token gets 401. A refused run reads `access refused`.
 
 It passes 64/64 under each model. Mutation tests show it failing without the ACL predicate, without the per-result decision, or with a telling not-found.
 
+## Persona demo
+
+A login-free page that shows the boundary working:
+- **Ask as several people.** The visitor asks one question as up to four Casa Prado people (owner, sales, rentals, an outside technician, and others) and reads each person's cited answer.
+- **Unshare live.** They unshare one cited source from one person and watch the brain forget it.
+
+Casa Prado is synthetic, and the page says so on every view.
+
+```bash
+uv run brain web casa-prado --model mock                  # the API, http://127.0.0.1:8000
+cd web && npm ci && NEXT_PUBLIC_BRAIN_API_URL=http://127.0.0.1:8000 npm run dev
+# open http://localhost:3000
+```
+
+- **The page is one trace.** Each persona's answer is a span on a single time axis, with the answer and its numbered sources under it.
+- **Personas are not logins.** The backend signs a single-use, 60-second Ed25519 assertion for each answer, from a key that lives only in its memory. agentgate verifies the assertion before it starts that person's run (`verified:casa-prado-personas`), and a replayed assertion is refused. The browser never holds a token.
+- **An unshare is one episode:**
+  1. The backend takes the persona's principals off the item's ACL and commits that to the change feed.
+  2. A sync worker applies it.
+  3. The page shows the observed time until the permission filter stops showing the item to everyone who lost it, against a 2.5 s bound. The database's apply time is shown as a detail.
+  4. The personas who lost the item are asked again.
+  5. Every ACL is restored to the fixtures, so the next visitor starts the same.
+
+  One lock serves one request at a time, and others queue.
+- **Measured, not claimed.** On a laptop run (2026-11-26 and 2026-11-29, BGE index, mock model, through the real `brain web`), unsharing the Mirador price list from Lucía was forgotten in 0.24 to 0.26 s, and the database applied it in 0.24 to 0.25 s. Her new answer came from the July price list, which she still holds. A warm persona answer takes about 1.4 s.
+- **Abuse limits:**
+  - per visitor: 16 persona answers per 10 minutes and 60 per day, and 2 unshares per 10 minutes;
+  - questions of 3 to 300 characters, 1 to 4 personas, 4 KB bodies;
+  - at most 4 waiting requests;
+  - CORS for the page's origin only, and error bodies that never echo input;
+  - model spend capped by agentgate at USD 0.02 per run and at `--day-usd` per day.
+
+Hosting (Vercel for the page, Cloud Run for the backend, Neon for Postgres) is prepared but not deployed; see `deploy/README.md`.
+
 ## Layout
 
 | Path | Owns |
@@ -224,6 +258,9 @@ It passes 64/64 under each model. Mutation tests show it failing without the ACL
 | `reports/` | Dated eval reports (JSON with every attempt, and a markdown table) |
 | `src/brain/redteam/` | Leak suite: scenarios, non-interference variants, runner, report, baseline, and the run over MCP |
 | `src/brain/interfaces/mcp/` | The MCP server: the four tools and the stdio transport |
+| `src/brain/interfaces/web/` | The persona demo's API (`brain web`): persona signer, ask and unshare episodes, visitor limits |
+| `web/` | The persona demo page (Next.js) |
+| `deploy/` | The persona demo's container, deploy script and runbook (not deployed) |
 | `businesses/casa-prado/` | The synthetic business: config, people, items, agentgate policy, eval sets |
 
 ## Limits

@@ -27,6 +27,7 @@ from brain.identity.people import load_directory
 from brain.interfaces.web.app import WebSettings, create_app
 from brain.interfaces.web.service import DemoService, demo_service
 from brain.runtime import ModelMode, OpenBusiness
+from brain.search.query import Searcher
 from brain.tenancy.config import business_paths, load_business
 from brain.tenancy.database import connect
 
@@ -500,3 +501,32 @@ def test_the_day_budget_can_only_be_lowered(casa_prado: CasaPrado, tmp_path: Pat
     world = prepare_world(business, directory, paths, day_usd=Decimal("0.50"))
     policy = yaml.safe_load((world.policies / business.id / "policy.yaml").read_text())
     assert Decimal(policy["spend"]["per_customer_day_usd"]) == Decimal("0.50")
+
+
+# Start-up
+
+
+def test_the_models_are_loaded_before_the_first_visitor(
+    casa_prado: CasaPrado, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The BGE models load lazily (about 14 s on a laptop); the first visitor should not wait.
+    loaded: list[str] = []
+
+    class Embedder:
+        def embed_query(self, text: str) -> list[float]:
+            loaded.append("embedder")
+            return [0.0]
+
+    class Reranker:
+        def scores(self, query: str, texts: list[str]) -> list[float]:
+            loaded.append("reranker")
+            return [0.0 for _ in texts]
+
+    searcher = Searcher(None, Embedder(), Reranker())  # type: ignore[arg-type]
+    searcher.warm()
+    assert loaded == ["embedder", "reranker"]
+
+    warmed: list[bool] = []
+    monkeypatch.setattr(Searcher, "warm", lambda self: warmed.append(True))
+    with demo_service(casa_prado.business_id, casa_prado.businesses_dir, tmp_path, ModelMode.MOCK):
+        assert warmed == [True]

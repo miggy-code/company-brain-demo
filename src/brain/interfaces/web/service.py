@@ -456,4 +456,5 @@ def demo_service(
         ) as server:
             service = DemoService(opened, server, signer, demo, mode, poll_interval=poll_interval)
             service.reconcile()
+            opened.searcher.warm()
             yield service
