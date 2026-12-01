@@ -210,6 +210,52 @@
 }
 
 .limits,
+.waking {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 72ch;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--wait);
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.waking strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wakingDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wait);
+  animation: wake 1.2s ease-in-out infinite;
+}
+
+.wakingTime {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes wake {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wakingDot {
+    animation: none;
+  }
+}
+
 .muted {
   margin-top: var(--space-2);
   color: var(--muted);

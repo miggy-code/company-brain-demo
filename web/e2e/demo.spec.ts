@@ -12,10 +12,11 @@ test("ask as two personas, unshare a cited source, watch it be forgotten, switch
 
   await expect(page.getByRole("note")).toContainText("Datos sintéticos");
   const picker = page.getByRole("group", { name: "Preguntar como" });
-  await expect(picker.getByRole("checkbox", { name: /Rosa/ })).toBeChecked();
+  // The page waits out a backend that is still starting, so the personas can take a while.
+  await expect(picker.getByRole("checkbox", { name: /Rosa/ })).toBeChecked({ timeout: 60_000 });
   for (const name of [/Martín/, /Jorge/]) await picker.getByRole("checkbox", { name }).uncheck();
 
-  await page.getByLabel("Pregunta").fill(QUESTION);
+  await page.getByLabel("Pregunta", { exact: true }).fill(QUESTION);
   await page.getByRole("button", { name: "Preguntar", exact: true }).click();
 
   const trace = page.getByRole("region", { name: "Traza" });
@@ -102,4 +103,9 @@ test("compare two pipelines live: one answer per person and pipeline, each with 
   await expect(answers.nth(0)).toContainText("Search");
   await expect(answers.nth(1)).toContainText("Reranking");
   await expect(answers.nth(0)).not.toContainText("Reranking");
+
+  // Side by side: every answer from zero on one scale, pipeline named under each person.
+  const compare = page.getByRole("region", { name: /side by side/ });
+  await expect(compare.getByRole("listitem")).toHaveCount(4);
+  await expect(compare.getByText("Hybrid, no reranker")).toHaveCount(2);
 });

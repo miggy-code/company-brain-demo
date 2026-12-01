@@ -53,6 +53,12 @@ const copy = {
     offline: "No se pudo contactar al backend de la demo.",
     retry: "Reintentar",
     loading: "Cargando personas…",
+    compareTitle: "Tiempo por respuesta, lado a lado",
+    compareLede:
+      "Cada respuesta empieza en cero y todas comparten la misma escala, para comparar pipelines y personas. La línea de tiempo de arriba muestra las mismas respuestas en el orden en que corrieron, una tras otra. La primera respuesta tras un arranque paga un calentamiento único.",
+    wakingTitle: "Arrancando el servidor…",
+    wakingBody:
+      "El backend se apaga cuando nadie lo usa y, al despertar, carga sus modelos de búsqueda antes de responder. Suele tardar unos 30 segundos.",
     model: "Modelo: {model}",
     modelMock: "simulado (cita las fuentes tal cual; sin gasto)",
     modelLive: "DeepSeek, a través del proxy de agentgate",
@@ -172,6 +178,12 @@ const copy = {
     offline: "Couldn't reach the demo's backend.",
     retry: "Retry",
     loading: "Loading personas…",
+    compareTitle: "Time per answer, side by side",
+    compareLede:
+      "Every answer starts at zero on the same scale, so pipelines and people compare directly. The timeline above shows the same answers in the order they ran, one after another. The first answer after a start pays a one-off warm-up.",
+    wakingTitle: "Starting the server…",
+    wakingBody:
+      "The backend sleeps when nobody is using it and loads its search models before it answers. This usually takes about 30 seconds.",
     model: "Model: {model}",
     modelMock: "simulated (quotes the sources verbatim; no spend)",
     modelLive: "DeepSeek, through the agentgate proxy",

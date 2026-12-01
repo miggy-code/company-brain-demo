@@ -36,11 +36,17 @@ import {
 import { PipelineEvidence } from "./evidence";
 import { DocMatrix } from "./matrix";
 import { PathLine } from "./path";
-import { PipelinePicker, StepBreakdown } from "./pipelines";
+import { PipelinePicker, StepBreakdown, StepCompare } from "./pipelines";
 import { ScenarioBrief, ScenarioGrid } from "./scenarios";
 import styles from "./demo.module.css";
 
 const REPO = "https://github.com/miggy-code/company-brain-demo";
+
+/** A cold start (scale to zero, then both models load) takes 15-30 s; give it room before failing. */
+const WAKE_LIMIT_MS = 120_000;
+const WAKE_RETRY_MS = 3_000;
+/** Under this, a load is just a load; past it, say the server is starting. */
+const WAKE_NOTICE_MS = 1_500;
 
 type Loaded =
   | { state: "loading" }
@@ -65,14 +71,25 @@ export function Demo() {
   }, [lang]);
 
   const load = useCallback(async () => {
+    const since = Date.now();
     setLoaded({ state: "loading" });
-    try {
-      const [data, model] = await Promise.all([getPersonas(), getModel()]);
-      setLoaded({ state: "ready", data, model });
-      setSelected(data.defaults.slice(0, data.limits.max_personas));
-      setPipes(data.pipelines?.length ? [data.default_pipeline ?? data.pipelines[0].id] : []);
-    } catch {
-      setLoaded({ state: "failed" });
+    // A sleeping backend answers late, or with a 5xx or a dropped connection while it boots:
+    // keep trying until it is up or clearly down.
+    for (;;) {
+      try {
+        const [data, model] = await Promise.all([getPersonas(), getModel()]);
+        setLoaded({ state: "ready", data, model });
+        setSelected(data.defaults.slice(0, data.limits.max_personas));
+        setPipes(data.pipelines?.length ? [data.default_pipeline ?? data.pipelines[0].id] : []);
+        return;
+      } catch (error) {
+        const booting = !(error instanceof Refused) || error.status >= 500 || error.status === 429;
+        if (!booting || Date.now() - since > WAKE_LIMIT_MS) {
+          setLoaded({ state: "failed" });
+          return;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, WAKE_RETRY_MS));
+      }
     }
   }, []);
 
@@ -268,7 +285,7 @@ export function Demo() {
             </p>
           </>
         )}
-        {loaded.state === "loading" && <p className={styles.muted}>{t(lang, "loading")}</p>}
+        {loaded.state === "loading" && <Waking lang={lang} />}
         {loaded.state === "failed" && (
           <p className={styles.alert} role="alert">
             {t(lang, "offline")}{" "}
@@ -291,6 +308,10 @@ export function Demo() {
           pipeName={offered.length > 0 ? pipeName : () => null}
           onUnshare={unshare}
         />
+
+        {!trace.running && (
+          <StepCompare lang={lang} rows={trace.rows} byId={byId} pipeName={pipeName} />
+        )}
 
         <DocMatrix lang={lang} rows={trace.rows} byId={byId} pipeName={pipeName} />
 
@@ -320,6 +341,28 @@ export function Demo() {
         </footer>
       </main>
     </>
+  );
+}
+
+/** The first load after an idle spell wakes the backend; say so, with the seconds counting. */
+function Waking({ lang }: { lang: Lang }) {
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const id = window.setInterval(() => setWaited(Date.now() - start), 500);
+    return () => window.clearInterval(id);
+  }, []);
+  if (waited < WAKE_NOTICE_MS) return <p className={styles.muted}>{t(lang, "loading")}</p>;
+  return (
+    <div className={styles.waking} role="status">
+      <span className={styles.wakingDot} aria-hidden="true" />
+      <p>
+        <strong>{t(lang, "wakingTitle")}</strong> {t(lang, "wakingBody")}
+      </p>
+      <span className={styles.wakingTime} aria-hidden="true">
+        {Math.floor(waited / 1000)} s
+      </span>
+    </div>
   );
 }
 
