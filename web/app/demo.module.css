@@ -52,6 +52,19 @@
 
 /* Asking */
 
+.ownTitle {
+  margin: var(--space-6) 0 var(--space-2);
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
+.mockNote {
+  margin: var(--space-3) var(--space-4) 0;
+  max-width: 90ch;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
 .ask {
   display: grid;
   grid-template-columns: 1fr auto;
@@ -97,45 +110,6 @@
 
 .primary:disabled {
   background: var(--muted);
-  cursor: progress;
-}
-
-.suggested {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-}
-
-.suggested ul {
-  display: contents;
-  list-style: none;
-}
-
-.suggestedLabel {
-  color: var(--muted);
-  font-size: var(--text-sm);
-}
-
-.chip {
-  padding: 2px var(--space-2);
-  border: 1px solid var(--rule);
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--ink-2);
-  font-size: var(--text-sm);
-  text-align: left;
-  cursor: pointer;
-}
-
-.chip:hover:not(:disabled) {
-  border-color: var(--span);
-  color: var(--span-ink);
-}
-
-.chip:disabled {
-  color: var(--muted);
   cursor: progress;
 }
 
@@ -236,6 +210,52 @@
 }
 
 .limits,
+.waking {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--space-2);
+  max-width: 72ch;
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--wait);
+  border-radius: 4px;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.waking strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.wakingDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--wait);
+  animation: wake 1.2s ease-in-out infinite;
+}
+
+.wakingTime {
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes wake {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wakingDot {
+    animation: none;
+  }
+}
+
 .muted {
   margin-top: var(--space-2);
   color: var(--muted);
@@ -689,4 +709,17 @@
   .unshare {
     transition: none;
   }
+}
+
+/* The pipeline an answer was retrieved with, when the backend offers a choice. */
+.pipe {
+  align-self: flex-start;
+  justify-self: start;
+  width: fit-content;
+  margin-top: 2px;
+  padding: 0 5px;
+  border: 1px solid var(--rule-strong);
+  border-radius: 3px;
+  color: var(--ink-2);
+  font: 600 var(--text-xs) / 1.5 var(--font-mono);
 }

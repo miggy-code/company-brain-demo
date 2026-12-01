@@ -1,0 +1,114 @@
+.section {
+  margin-top: var(--space-5);
+}
+
+.h2 {
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
+.lede,
+.caveat {
+  margin-top: var(--space-1);
+  max-width: 80ch;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.caveat {
+  color: var(--muted);
+}
+
+.wrap {
+  /* Contains the sr-only labels, which would otherwise widen the page. */
+  position: relative;
+  margin-top: var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--panel);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.table thead th {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.table tbody th {
+  min-width: 260px;
+  font-weight: 400;
+}
+
+.personCol,
+.cell {
+  width: 1%;
+  text-align: center !important;
+  white-space: nowrap;
+}
+
+.title {
+  display: block;
+  font-weight: 600;
+}
+
+.cell {
+  font-size: var(--text-md);
+  color: var(--muted);
+}
+
+.cell[data-cell="cited"] {
+  color: var(--span);
+}
+
+.cell[data-cell="failed"] {
+  color: var(--rust);
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-top: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+}
+
+.legend [data-cell="cited"] .mark {
+  color: var(--span);
+}
+
+.legend [data-cell="failed"] .mark {
+  color: var(--rust);
+}
+
+.colPipe {
+  display: block;
+  max-width: 9em;
+  margin: 2px auto 0;
+  color: var(--muted);
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: normal;
+}

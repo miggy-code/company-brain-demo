@@ -18,8 +18,11 @@ import {
   type Lang,
   type Persona,
   type PersonasOut,
+  type Pipeline,
 } from "@/lib/api";
 import { groupSources } from "@/lib/answer";
+import { docLang } from "@/lib/evidence";
+import { SCENARIOS, type Scenario } from "@/lib/scenarios";
 import { extent, initialTrace, reduce, type Notice, type Row, type Trace } from "@/lib/trace";
 import {
   formatDate,
@@ -27,11 +30,23 @@ import {
   joinNames,
   langStore,
   list,
+  personaTitle,
   t,
 } from "./i18n";
+import { PipelineEvidence } from "./evidence";
+import { DocMatrix } from "./matrix";
+import { PathLine } from "./path";
+import { PipelinePicker, StepBreakdown, StepCompare } from "./pipelines";
+import { ScenarioBrief, ScenarioGrid } from "./scenarios";
 import styles from "./demo.module.css";
 
 const REPO = "https://github.com/miggy-code/company-brain-demo";
+
+/** A cold start (scale to zero, then both models load) takes 15-30 s; give it room before failing. */
+const WAKE_LIMIT_MS = 120_000;
+const WAKE_RETRY_MS = 3_000;
+/** Under this, a load is just a load; past it, say the server is starting. */
+const WAKE_NOTICE_MS = 1_500;
 
 type Loaded =
   | { state: "loading" }
@@ -42,8 +57,11 @@ export function Demo() {
   const lang = useSyncExternalStore(langStore.subscribe, langStore.get, langStore.server);
   const [loaded, setLoaded] = useState<Loaded>({ state: "loading" });
   const [selected, setSelected] = useState<string[]>([]);
+  // Empty until the backend offers pipelines; then at least its default.
+  const [pipes, setPipes] = useState<string[]>([]);
   const [question, setQuestion] = useState("");
   const [asked, setAsked] = useState("");
+  const [scenario, setScenario] = useState<Scenario | null>(null);
   const [trace, dispatch] = useReducer(reduce, initialTrace);
   const now = useClock(trace);
   const abort = useRef<AbortController | null>(null);
@@ -53,13 +71,25 @@ export function Demo() {
   }, [lang]);
 
   const load = useCallback(async () => {
+    const since = Date.now();
     setLoaded({ state: "loading" });
-    try {
-      const [data, model] = await Promise.all([getPersonas(), getModel()]);
-      setLoaded({ state: "ready", data, model });
-      setSelected(data.defaults.slice(0, data.limits.max_personas));
-    } catch {
-      setLoaded({ state: "failed" });
+    // A sleeping backend answers late, or with a 5xx or a dropped connection while it boots:
+    // keep trying until it is up or clearly down.
+    for (;;) {
+      try {
+        const [data, model] = await Promise.all([getPersonas(), getModel()]);
+        setLoaded({ state: "ready", data, model });
+        setSelected(data.defaults.slice(0, data.limits.max_personas));
+        setPipes(data.pipelines?.length ? [data.default_pipeline ?? data.pipelines[0].id] : []);
+        return;
+      } catch (error) {
+        const booting = !(error instanceof Refused) || error.status >= 500 || error.status === 429;
+        if (!booting || Date.now() - since > WAKE_LIMIT_MS) {
+          setLoaded({ state: "failed" });
+          return;
+        }
+        await new Promise((resolve) => window.setTimeout(resolve, WAKE_RETRY_MS));
+      }
     }
   }, []);
 
@@ -92,21 +122,53 @@ export function Demo() {
     [],
   );
 
-  const ask = (text: string) => {
+  const ask = (
+    text: string,
+    personas: string[] = selected,
+    picked: Scenario | null = null,
+    pipelines: string[] = pipes,
+  ) => {
     const trimmed = text.trim();
-    if (loaded.state !== "ready" || trace.running || selected.length === 0) return;
+    if (loaded.state !== "ready" || trace.running || personas.length === 0) return;
     if (trimmed.length < loaded.data.limits.question_min_chars) return;
     setQuestion(trimmed);
     setAsked(trimmed);
-    dispatch({ type: "ask", at: performance.now(), personas: selected });
-    void run("/api/ask", { question: trimmed, personas: selected });
+    setScenario(picked);
+    dispatch({ type: "ask", at: performance.now(), personas, pipelines });
+    void run("/api/ask", {
+      question: trimmed,
+      personas,
+      ...(pipelines.length > 0 && { pipelines }),
+    });
+  };
+
+  const pickScenario = (picked: Scenario) => {
+    if (loaded.state !== "ready") return;
+    const known = new Set(loaded.data.personas.map((p) => p.id));
+    const personas = picked.personas
+      .map((p) => p.id)
+      .filter((id) => known.has(id))
+      .slice(0, loaded.data.limits.max_personas);
+    // A scenario keeps its people; the pipelines give way to the per-request answer cap.
+    const fit = Math.max(1, Math.floor(answerCap / Math.max(1, personas.length)));
+    const pipelines = pipes.slice(0, fit);
+    setSelected(personas);
+    setPipes(pipelines);
+    ask(picked.ask, personas, picked, pipelines);
   };
 
   const unshare = (itemId: string, personaId: string) => {
     if (trace.running) return;
     const personas = trace.shown;
-    dispatch({ type: "unshare", at: performance.now(), personas, itemId, personaId });
-    void run("/api/unshare", { question: asked, personas, item_id: itemId, persona_id: personaId });
+    const pipelines = trace.pipelines;
+    dispatch({ type: "unshare", at: performance.now(), personas, pipelines, itemId, personaId });
+    void run("/api/unshare", {
+      question: asked,
+      personas,
+      item_id: itemId,
+      persona_id: personaId,
+      ...(pipelines.length > 0 && { pipelines }),
+    });
   };
 
   const personas = useMemo(
@@ -115,6 +177,16 @@ export function Demo() {
   );
   const byId = useMemo(() => new Map(personas.map((p) => [p.id, p])), [personas]);
   const limits = loaded.state === "ready" ? loaded.data.limits : null;
+  const offered = useMemo<Pipeline[]>(
+    () => (loaded.state === "ready" ? (loaded.data.pipelines ?? []) : []),
+    [loaded],
+  );
+  const pipeName = useMemo(() => {
+    const names = new Map(offered.map((p) => [p.id, p.label]));
+    return (id: string | null) => (id ? (names.get(id)?.[lang] ?? id) : null);
+  }, [offered, lang]);
+  const answerCap = limits?.max_answers ?? Number.POSITIVE_INFINITY;
+  const each = Math.max(1, pipes.length);
 
   return (
     <>
@@ -138,6 +210,18 @@ export function Demo() {
           </button>
         </header>
 
+        {loaded.state === "ready" && (
+          <ScenarioGrid
+            lang={lang}
+            scenarios={SCENARIOS}
+            byId={byId}
+            active={scenario?.id ?? null}
+            disabled={trace.running}
+            onPick={pickScenario}
+          />
+        )}
+
+        <h2 className={styles.ownTitle}>{t(lang, "ownTitle")}</h2>
         <form
           className={styles.ask}
           onSubmit={(event) => {
@@ -170,38 +254,38 @@ export function Demo() {
 
         {loaded.state === "ready" && (
           <>
-            <div className={styles.suggested}>
-              <span className={styles.suggestedLabel}>{t(lang, "suggested")}</span>
-              <ul>
-                {loaded.data.questions.map((q) => (
-                  <li key={q.es}>
-                    <button
-                      type="button"
-                      className={styles.chip}
-                      disabled={trace.running}
-                      onClick={() => ask(q[lang])}
-                    >
-                      {q[lang]}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
             <PersonaPicker
               lang={lang}
               personas={personas}
               selected={selected}
-              max={loaded.data.limits.max_personas}
+              max={Math.min(loaded.data.limits.max_personas, Math.floor(answerCap / each))}
               disabled={trace.running}
               onChange={setSelected}
             />
+            {offered.length > 0 && (
+              <PipelinePicker
+                lang={lang}
+                pipelines={offered}
+                selected={pipes}
+                defaultId={loaded.data.default_pipeline ?? null}
+                max={Math.min(
+                  loaded.data.limits.max_pipelines ?? 1,
+                  Math.floor(answerCap / Math.max(1, selected.length)),
+                )}
+                disabled={trace.running}
+                onChange={setPipes}
+              />
+            )}
             <p className={styles.limits}>
               {t(lang, "pickUpTo", { n: loaded.data.limits.max_personas })}{" "}
+              {offered.length > 0 &&
+                Number.isFinite(answerCap) &&
+                `${t(lang, "answerCap", { n: answerCap, asked: selected.length * each })} `}
               {t(lang, "limits", { answers: loaded.data.limits.answers_per_10_min })}
             </p>
           </>
         )}
-        {loaded.state === "loading" && <p className={styles.muted}>{t(lang, "loading")}</p>}
+        {loaded.state === "loading" && <Waking lang={lang} />}
         {loaded.state === "failed" && (
           <p className={styles.alert} role="alert">
             {t(lang, "offline")}{" "}
@@ -211,13 +295,27 @@ export function Demo() {
           </p>
         )}
 
+        {scenario && (
+          <ScenarioBrief lang={lang} scenario={scenario} byId={byId} rows={trace.rows} />
+        )}
+
         <Waterfall
           lang={lang}
+          mock={loaded.state === "ready" && loaded.model === "mock"}
           trace={trace}
           now={now}
           byId={byId}
+          pipeName={offered.length > 0 ? pipeName : () => null}
           onUnshare={unshare}
         />
+
+        {!trace.running && (
+          <StepCompare lang={lang} rows={trace.rows} byId={byId} pipeName={pipeName} />
+        )}
+
+        <DocMatrix lang={lang} rows={trace.rows} byId={byId} pipeName={pipeName} />
+
+        <PipelineEvidence lang={lang} live={offered.length > 0} />
 
         <footer className={styles.footer}>
           <section aria-labelledby="how">
@@ -243,6 +341,28 @@ export function Demo() {
         </footer>
       </main>
     </>
+  );
+}
+
+/** The first load after an idle spell wakes the backend; say so, with the seconds counting. */
+function Waking({ lang }: { lang: Lang }) {
+  const [waited, setWaited] = useState(0);
+  useEffect(() => {
+    const start = Date.now();
+    const id = window.setInterval(() => setWaited(Date.now() - start), 500);
+    return () => window.clearInterval(id);
+  }, []);
+  if (waited < WAKE_NOTICE_MS) return <p className={styles.muted}>{t(lang, "loading")}</p>;
+  return (
+    <div className={styles.waking} role="status">
+      <span className={styles.wakingDot} aria-hidden="true" />
+      <p>
+        <strong>{t(lang, "wakingTitle")}</strong> {t(lang, "wakingBody")}
+      </p>
+      <span className={styles.wakingTime} aria-hidden="true">
+        {Math.floor(waited / 1000)} s
+      </span>
+    </div>
   );
 }
 
@@ -316,7 +436,7 @@ function PersonaPicker(props: {
                   onChange={() => toggle(p.id)}
                 />
                 <span className={styles.personaName}>{p.name}</span>
-                <span className={styles.personaTitle}>{p.title}</span>
+                <span className={styles.personaTitle}>{personaTitle(lang, p)}</span>
               </label>
             </li>
           );
@@ -328,12 +448,14 @@ function PersonaPicker(props: {
 
 function Waterfall(props: {
   lang: Lang;
+  mock: boolean;
   trace: Trace;
   now: number;
   byId: Map<string, Persona>;
+  pipeName: (id: string | null) => string | null;
   onUnshare: (itemId: string, personaId: string) => void;
 }) {
-  const { lang, trace, now, byId, onUnshare } = props;
+  const { lang, mock, trace, now, byId, pipeName, onUnshare } = props;
   const span = extent(trace, now);
   const ticks = axisTicks(span);
   const pct = (ms: number) => `${Math.min(100, (ms / span) * 100)}%`;
@@ -358,6 +480,7 @@ function Waterfall(props: {
       </div>
 
       {trace.notice && <NoticeLine lang={lang} notice={trace.notice} />}
+      {mock && rows.length > 0 && <p className={styles.mockNote}>{t(lang, "mockNote")}</p>}
 
       {rows.length === 0 ? (
         <p className={styles.empty}>{t(lang, "traceEmpty")}</p>
@@ -371,6 +494,7 @@ function Waterfall(props: {
               now={now}
               pct={pct}
               byId={byId}
+              pipeName={pipeName}
               firstName={firstName}
               unshared={trace.unshared}
               canUnshare={!trace.running}
@@ -390,12 +514,13 @@ function RowView(props: {
   now: number;
   pct: (ms: number) => string;
   byId: Map<string, Persona>;
+  pipeName: (id: string | null) => string | null;
   firstName: (id: string) => string;
   unshared: Trace["unshared"];
   canUnshare: boolean;
   onUnshare: (itemId: string, personaId: string) => void;
 }) {
-  const { lang, row, now, pct, byId, firstName, unshared, canUnshare, onUnshare } = props;
+  const { lang, row, now, pct, byId, pipeName, firstName, unshared, canUnshare, onUnshare } = props;
 
   if (row.kind === "pending" || row.kind === "queued") {
     const end = row.kind === "queued" && row.end !== null ? row.end : now;
@@ -410,6 +535,9 @@ function RowView(props: {
       <li className={styles.row} data-kind={row.kind}>
         <div className={styles.label}>
           <span className={styles.who}>{label}</span>
+          {persona && row.kind === "pending" && pipeName(row.pipeline) && (
+            <span className={styles.pipe}>{pipeName(row.pipeline)}</span>
+          )}
           {persona && <span className={styles.role}>{t(lang, "pending")}</span>}
         </div>
         <Track>
@@ -488,8 +616,9 @@ function RowView(props: {
     <li className={styles.row} data-kind="answer" data-state={state}>
       <div className={styles.label}>
         <span className={styles.who}>{name}</span>
+        {pipeName(row.pipeline) && <span className={styles.pipe}>{pipeName(row.pipeline)}</span>}
         <span className={styles.role}>
-          {persona?.title}
+          {persona && personaTitle(lang, persona)}
           {row.phase === "after" && ` · ${t(lang, "after")}`}
           {row.superseded && ` · ${t(lang, "superseded")}`}
         </span>
@@ -518,6 +647,7 @@ function RowView(props: {
           canUnshare={canUnshare && row.phase === "first" && !row.superseded}
           onUnshare={(itemId) => onUnshare(itemId, row.personaId)}
         />
+        <StepBreakdown lang={lang} steps={row.steps} elapsed={row.end - row.start} />
       </div>
     </li>
   );
@@ -562,9 +692,8 @@ function AnswerBody(props: {
               <span className={styles.sourceN}>{item.n}</span>
               <span className={styles.sourceBody}>
                 <span className={styles.sourceTitle}>{item.title}</span>
+                <PathLine lang={lang} locations={item.locations} doc={docLang(item.itemId)} />
                 <span className={styles.sourceMeta}>
-                  {item.locations[0]}
-                  {item.locations.length > 1 && ` +${item.locations.length - 1}`} ·{" "}
                   {t(lang, "updated", { date: formatDate(lang, item.updated) })}
                 </span>
               </span>

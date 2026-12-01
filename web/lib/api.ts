@@ -9,6 +9,10 @@ export type Persona = { id: string; name: string; title: string; role: string; b
 
 export type Limits = {
   max_personas: number;
+  /** Present once the backend offers pipelines (see docs/latency.md). */
+  max_pipelines?: number;
+  /** Personas × pipelines per request. */
+  max_answers?: number;
   question_min_chars: number;
   question_max_chars: number;
   answers_per_10_min: number;
@@ -16,13 +20,23 @@ export type Limits = {
   unshares_per_10_min: number;
 };
 
+/** A search pipeline the backend can answer with, fastest first. */
+export type Pipeline = { id: string; label: Copy; about: Copy };
+
 export type PersonasOut = {
   business: string;
   personas: Persona[];
   defaults: string[];
   questions: Copy[];
   limits: Limits;
+  /** Absent on a backend without pipelines; the page then hides the choice. */
+  pipelines?: Pipeline[];
+  default_pipeline?: string;
 };
+
+/** Where an answer's time went, by fixed step name. Steps overlap nothing and leave out glue
+ * code, so they sum to less than `elapsed_ms`. */
+export type Step = { name: string; ms: number };
 
 export type Source = {
   chunk_id: string;
@@ -44,7 +58,15 @@ export type Status = "ok" | "refused" | "budget" | "error";
 
 export type DemoEvent =
   | { kind: "queued" }
-  | { kind: "answer"; persona_id: string; status: Status; answer: AskOut | null; elapsed_ms: number }
+  | {
+      kind: "answer";
+      persona_id: string;
+      status: Status;
+      answer: AskOut | null;
+      elapsed_ms: number;
+      pipeline?: string;
+      steps?: Step[];
+    }
   | { kind: "revoked"; item_id: string; title: string; lost: { id: string; name: string }[] }
   | {
       kind: "forgotten";
@@ -78,7 +100,7 @@ export async function getPersonas(signal?: AbortSignal): Promise<PersonasOut> {
   return (await response.json()) as PersonasOut;
 }
 
-export type AskBody = { question: string; personas: string[] };
+export type AskBody = { question: string; personas: string[]; pipelines?: string[] };
 export type UnshareBody = AskBody & { item_id: string; persona_id: string };
 
 /** POST and hand each streamed event to `onEvent` as it arrives; resolves after `done`. */
