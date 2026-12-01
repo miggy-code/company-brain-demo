@@ -4,9 +4,11 @@ BGE-M3 runs in-process through sentence-transformers, so item content goes to no
 vendor. Its weights (~2.3 GB) download on first use into the Hugging Face cache.
 """
 
+import functools
 import hashlib
 import math
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any, Protocol
 
 from brain.search.tokens import tokenize
@@ -60,6 +62,7 @@ class BgeM3Embedder:
 
     def _loaded(self) -> Any:
         if self._model is None:
+            fit_threads_to_cpu_quota()
             # Imported here: torch takes seconds to import and CI never needs it.
             from sentence_transformers import SentenceTransformer
 
@@ -72,6 +75,34 @@ class BgeM3Embedder:
 
     def embed_query(self, text: str) -> list[float]:
         return self.embed_documents([text])[0]
+
+
+CPU_MAX = Path("/sys/fs/cgroup/cpu.max")
+
+
+def cpu_quota(cpu_max: Path = CPU_MAX) -> int | None:
+    """Whole CPUs the cgroup may use (cgroup v2 `cpu.max`, rounded up), or None if unlimited
+    or unknown. A container limited to 2 CPUs still sees every host CPU in `os.cpu_count()`."""
+    try:
+        quota, period = cpu_max.read_text().split()[:2]
+    except (OSError, ValueError):
+        return None
+    if quota == "max":
+        return None
+    return max(1, -(-int(quota) // int(period)))
+
+
+@functools.cache
+def fit_threads_to_cpu_quota() -> int:
+    """Give torch one thread per CPU the container may use. torch sizes its pool from the CPUs
+    it sees, and on a 2-CPU quota with 12 visible, 12 threads ran the reranker 1.3 to 1.7 times
+    slower than 2 (docs/latency.md). Returns the thread count torch now uses."""
+    import torch
+
+    quota = cpu_quota()
+    if quota is not None and quota < torch.get_num_threads():
+        torch.set_num_threads(quota)
+    return int(torch.get_num_threads())
 
 
 def embedder_named(name: str) -> Embedder:

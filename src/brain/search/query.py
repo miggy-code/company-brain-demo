@@ -7,9 +7,13 @@ Vector half: BGE-M3 cosine distance in pgvector, same predicate.
 Fusion: reciprocal rank fusion (k 60) of the top 50 of each, then the reranker over the top
 30, keep k (8).
 
-The other rankings exist for the retrieval evals' ablations: keyword or vector alone, or
-fusion without the reranker. Every ranking runs the same permission predicate; a ranking
-changes the order of what is permitted, never what is permitted.
+The other rankings exist for the retrieval evals' ablations (keyword or vector alone, or
+fusion without the reranker) and for the persona demo's pipeline comparison: the index's
+reranker over a smaller pool, a light reranker, or the light one cutting the pool for the
+index's one (a cascade). Each reranking stage scores (query, title + chunk) pairs, so its cost
+grows with its pool and its model's size. Every ranking runs the same permission predicate
+and reranks only rows that passed it; a ranking changes the order of what is permitted, never
+what is permitted.
 """
 
 from collections.abc import Callable, Iterable, Sequence
@@ -23,8 +27,9 @@ from psycopg import sql
 
 from brain.ingest.embedding import Embedder
 from brain.search.filters import Audience, PolicyFilter, permission_clause
-from brain.search.rerank import Reranker
+from brain.search.rerank import IdentityReranker, Reranker
 from brain.search.tokens import query_terms
+from brain.trace import span
 
 K1 = 1.2
 B = 0.75
@@ -33,6 +38,7 @@ BODY_WEIGHT = 1.0
 CANDIDATES = 50
 RRF_K = 60
 RERANK_POOL = 30
+SMALL_POOL = 10
 DEFAULT_K = 8
 
 
@@ -41,10 +47,46 @@ class Ranking(StrEnum):
     VECTOR = "vector"
     HYBRID = "hybrid"
     HYBRID_RERANK = "hybrid_rerank"
+    # The index's reranker over the fused top 10 only.
+    RERANK_TOP10 = "rerank_top10"
+    # The light reranker over the fused top 30.
+    LIGHT_RERANK = "light_rerank"
+    # The light reranker over the fused top 30, then the index's reranker over its top 10.
+    CASCADE = "cascade"
 
 
 # The ranking every question uses, and so the one the eval gates measure.
 PRODUCTION = Ranking.HYBRID_RERANK
+# The retrieval evals' ablation (and CI's retrieval gate): one stage changed at a time.
+ABLATION = (Ranking.KEYWORD, Ranking.VECTOR, Ranking.HYBRID, Ranking.HYBRID_RERANK)
+# The reranking pipelines the persona demo offers side by side, fastest first.
+PIPELINES = (
+    Ranking.HYBRID,
+    Ranking.LIGHT_RERANK,
+    Ranking.RERANK_TOP10,
+    Ranking.CASCADE,
+    Ranking.HYBRID_RERANK,
+)
+
+
+class Stage(StrEnum):
+    """Which reranker a stage uses: the one the index recorded, or the light one."""
+
+    INDEX = "index"
+    LIGHT = "light"
+
+
+# Reranking stages per ranking, in order: (reranker, pool it scores). Each stage reorders the
+# previous stage's top `pool`; a ranking with no stage keeps the fused order.
+STAGES: dict[Ranking, tuple[tuple[Stage, int], ...]] = {
+    Ranking.KEYWORD: (),
+    Ranking.VECTOR: (),
+    Ranking.HYBRID: (),
+    Ranking.HYBRID_RERANK: ((Stage.INDEX, RERANK_POOL),),
+    Ranking.RERANK_TOP10: ((Stage.INDEX, SMALL_POOL),),
+    Ranking.LIGHT_RERANK: ((Stage.LIGHT, RERANK_POOL),),
+    Ranking.CASCADE: ((Stage.LIGHT, RERANK_POOL), (Stage.INDEX, SMALL_POOL)),
+}
 
 
 @dataclass(frozen=True)
@@ -150,10 +192,14 @@ class Searcher:
         embedder: Embedder,
         reranker: Reranker,
         ranking: Ranking = PRODUCTION,
+        *,
+        light: Reranker | None = None,
     ) -> None:
         self._conn = conn
         self._embedder = embedder
         self._reranker = reranker
+        # The light reranker is the comparison's, not the index's: none is recorded for it.
+        self._light = IdentityReranker() if light is None else light
         self._ranking = ranking
 
     @property
@@ -162,11 +208,11 @@ class Searcher:
 
     def on(self, conn: psycopg.Connection) -> "Searcher":
         """The same index and ranking, read through another connection."""
-        return Searcher(conn, self._embedder, self._reranker, self._ranking)
+        return Searcher(conn, self._embedder, self._reranker, self._ranking, light=self._light)
 
     def ranked(self, ranking: Ranking) -> "Searcher":
         """The same index searched with another ranking (an eval ablation)."""
-        return Searcher(self._conn, self._embedder, self._reranker, ranking)
+        return Searcher(self._conn, self._embedder, self._reranker, ranking, light=self._light)
 
     @property
     def embedder(self) -> Embedder:
@@ -178,6 +224,7 @@ class Searcher:
         long-running server's first visitor does not pay for it."""
         self._embedder.embed_query("warm")
         self._reranker.scores("warm", ["warm"])
+        self._light.scores("warm", ["warm"])
 
     def search(
         self,
@@ -194,23 +241,26 @@ class Searcher:
         vector = [] if ranking is Ranking.KEYWORD else self._vector_ids(permission, query)
         # A single list through RRF keeps its order; fusion of both is the hybrid order.
         fused = _rrf([chunk_id for chunk_id, _ in keyword], vector)
-        rerank = ranking is Ranking.HYBRID_RERANK
-        pool = fused[:RERANK_POOL] if rerank else fused[:k]
-        rows = self._rows(permission, [chunk_id for chunk_id, _ in pool])
+        stages = STAGES[ranking]
+        pool = fused[: stages[0][1]] if stages else fused[:k]
+        with span("fetch"):
+            rows = self._rows(permission, [chunk_id for chunk_id, _ in pool])
         keyword_rank = {chunk_id: n for n, (chunk_id, _) in enumerate(keyword, 1)}
         vector_rank = {chunk_id: n for n, chunk_id in enumerate(vector, 1)}
         candidates = [(rows[chunk_id], score) for chunk_id, score in pool if chunk_id in rows]
-        if rerank:
+        ranked = [(candidate, 0.0) for candidate in candidates]
+        for stage, size in stages:
+            reranker = self._reranker if stage is Stage.INDEX else self._light
+            head = [candidate for candidate, _ in ranked[:size]]
             # The reranker reads what the embedder read: the item title, then the chunk.
-            texts = [f"{row[2]}\n{row[11]}" for row, _ in candidates]
-            scores = self._reranker.scores(query, texts)
+            texts = [f"{row[2]}\n{row[11]}" for row, _ in head]
+            with span(f"rerank:{stage.value}"):
+                scores = reranker.scores(query, texts)
             ranked = sorted(
-                zip(candidates, scores, strict=True), key=lambda pair: (-pair[1], pair[0][0][0])
+                zip(head, scores, strict=True), key=lambda pair: (-pair[1], pair[0][0][0])
             )
-        else:
-            ranked = [(candidate, 0.0) for candidate in candidates]
         # Before the cut, so a newer version just below the top k joins the older one. Only
-        # with the reranker is there anything below the cut: the other rankings pool k.
+        # with a reranker is there anything below the cut: the other rankings pool k.
         ranked = newer_versions_first(
             ranked, lambda entry: (entry[0][0][1], entry[0][0][12], entry[0][0][6]), k
         )
@@ -236,7 +286,9 @@ class Searcher:
             )
             for (row, fused_score), score in ranked[:k]
         )
-        return SearchResult(hits=hits, permitted_chunks=self._permitted(permission))
+        with span("count"):
+            permitted = self._permitted(permission)
+        return SearchResult(hits=hits, permitted_chunks=permitted)
 
     def keyword_scores(self, permission: sql.Composable, query: str) -> list[tuple[str, float]]:
         terms = query_terms(query)
@@ -250,8 +302,9 @@ class Searcher:
             "body_w": BODY_WEIGHT,
             "limit": CANDIDATES,
         }
-        cur = self._conn.execute(sql.SQL(_KEYWORD).format(permission=permission), params)
-        return [(str(chunk_id), float(score)) for chunk_id, score in cur.fetchall()]
+        with span("keyword"):
+            cur = self._conn.execute(sql.SQL(_KEYWORD).format(permission=permission), params)
+            return [(str(chunk_id), float(score)) for chunk_id, score in cur.fetchall()]
 
     def permitted_chunks(self, audience: Audience, policy: PolicyFilter) -> int:
         """How many chunks the audience may see in the whole business (for the audit log)."""
@@ -278,12 +331,14 @@ class Searcher:
         return [str(row[0]) for row in cur.fetchall()]
 
     def _vector_ids(self, permission: sql.Composable, query: str) -> list[str]:
-        vector = self._embedder.embed_query(query)
-        cur = self._conn.execute(
-            sql.SQL(_VECTOR).format(permission=permission),
-            {"query": vector, "limit": CANDIDATES},
-        )
-        return [str(row[0]) for row in cur.fetchall()]
+        with span("embed"):
+            vector = self._embedder.embed_query(query)
+        with span("vector"):
+            cur = self._conn.execute(
+                sql.SQL(_VECTOR).format(permission=permission),
+                {"query": vector, "limit": CANDIDATES},
+            )
+            return [str(row[0]) for row in cur.fetchall()]
 
     def _rows(self, permission: sql.Composable, ids: Sequence[str]) -> dict[str, tuple[Any, ...]]:
         cur = self._conn.execute(sql.SQL(_HITS).format(permission=permission), {"ids": list(ids)})

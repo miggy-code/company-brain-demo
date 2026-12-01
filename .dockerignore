@@ -3,7 +3,7 @@
 .context
 .impeccable
 data
-web
+/web
 reports
 tests
 **/__pycache__

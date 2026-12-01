@@ -31,6 +31,7 @@ from agentgate.world import OpenRecord, World, open_world, record_fixture_sync
 from brain.identity.people import Directory
 from brain.search.filters import facts_key
 from brain.tenancy.config import Business, BusinessPaths
+from brain.trace import span
 
 SEARCH_TOOL = "docs.search"
 READ_TOOL = "docs.read"
@@ -199,7 +200,8 @@ class BusinessPolicy:
     ) -> Decision:
         """agentgate's decision on one result for one audience member, on the item's source
         ACL as well as its label and tags (agentgate's ACL ceiling, upstream U1)."""
-        return self._decide(user, READ_TOOL, label, tags, acl=acl, principals=principals)
+        with span("agentgate:decide"):
+            return self._decide(user, READ_TOOL, label, tags, acl=acl, principals=principals)
 
     def _decide(
         self,
