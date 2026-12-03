@@ -341,8 +341,10 @@ function Waterfall(props: {
   const queuedOpen = trace.rows.some((r) => r.kind === "queued" && r.end === null);
   const rows = trace.rows.filter((r) => !(r.kind === "pending" && queuedOpen));
   const firstName = (id: string) => byId.get(id)?.name.split(" ")[0] ?? id;
-  // Each unshare and restore may change who can open what: open evidence is read again.
-  const accessEpoch = trace.rows.filter((r) => r.kind === "revoked" || r.kind === "restored").length;
+  // Open evidence is read again after each unshare episode. Not on the revoke: an evidence
+  // read waits for the episode's turn, so it would only be answered after the restore, while
+  // taking one of the few waiting places other visitors' requests need.
+  const accessEpoch = trace.rows.filter((r) => r.kind === "restored").length;
 
   return (
     <section className={styles.trace} aria-labelledby="trace-title" aria-busy={trace.running}>

@@ -306,6 +306,26 @@ def test_partial_support_marks_what_was_and_was_not_checked() -> None:
     assert by_field(claim)["amount:deposit"][2:4] == (None, "unchecked")
 
 
+@pytest.mark.parametrize(
+    ("sentence", "cited"),
+    [
+        # 238,500 is 803's price, cited beside 502's row.
+        ("El precio es USD 238,500.", [ROW_502, ROW_803]),
+        ("El precio es USD 238,500.", [ROW_803, ROW_502]),
+        # 3,000 is unit 305's deposit.
+        ("La separación es de USD 3,000.", [SEPARATION_305]),
+    ],
+)
+def test_a_sentence_without_its_unit_is_never_verified(sentence: str, cited: list[Hit]) -> None:
+    """With no unit in the sentence, the figure may be in some cited row but whose it is was
+    never checked: partial at best, with the unit itself unchecked."""
+    claim = check_sentence(0, sentence, cited, KEPT)
+
+    assert claim.status == "partial"
+    unit = next(c for c in claim.checks if c.field == "unit")
+    assert (unit.stated, unit.found, unit.result, unit.chunk_id) == ("", None, "unchecked", None)
+
+
 def test_a_figure_with_no_role_is_not_checked() -> None:
     """The deal's "Monto" is not a price or a deposit in so many words: not checked."""
     claim = check_sentence(0, "El deal del 502 es por USD 189,500.", [DEAL_502], KEPT)

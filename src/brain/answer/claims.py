@@ -53,7 +53,7 @@ class FieldCheck(_Out):
     # The role the figure was checked in; None for the unit.
     role: Role | None
     # As the sentence states it: "502", "189500.00", "USD", "2026-11-25", or "--11-25"
-    # (ISO 8601) for a date stated without its year.
+    # (ISO 8601) for a date stated without its year; "" for a unit the sentence does not name.
     stated: str
     # What the assessed chunk holds for this field in this role, when it holds one.
     found: str | None
@@ -566,6 +566,20 @@ def check_sentence(index: int, text: str, cited: Sequence[Hit], kept: Sequence[H
                     cell=_unit_cell(row),
                 )
             )
+    else:
+        # No unit in the sentence: a figure may be in some cited row, but whose it is was never
+        # checked (another flat's price, another client's deposit). Never verified.
+        checks.append(
+            FieldCheck(
+                field="unit",
+                role=None,
+                stated="",
+                found=None,
+                result="unchecked",
+                chunk_id=None,
+                cell=None,
+            )
+        )
     for binding in bindings:
         checks.extend(_checks(binding))
 

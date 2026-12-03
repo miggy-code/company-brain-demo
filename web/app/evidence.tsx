@@ -5,9 +5,9 @@
  *
  * One lifecycle: the panel reads every assessed chunk again from the backend, as the
  * answer's persona, by item and content revision, each time it opens and again after an
- * unshare or restore. What the source held (its values, title, rows) is shown only while that
- * exact revision can still be opened; after an edit it says the source changed, after an
- * unshare that it is not available, and shows none of it. A read answers only the request
+ * unshare episode ends. What the source held (its values, title, rows) is shown only while that
+ * exact revision can still be opened; after an edit it says the source changed, once access
+ * is gone that it is not available, and shows none of it. A read answers only the request
  * that asked it: results for another persona, answer or access state are dropped. */
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
@@ -89,8 +89,8 @@ type Props = {
   sentences: Sentence[];
   personaId: string;
   name: string;
-  // Changes whenever access may have changed (an unshare or its restore): an open panel
-  // reads its sources again.
+  // Changes whenever access may have changed (after an unshare episode): an open panel reads
+  // its sources again.
   accessEpoch: number;
   textClass: string;
   refClass: string;
@@ -315,7 +315,9 @@ function Checks(props: {
                 )}
               </th>
               <td className={styles.figure}>
-                {formatFigure(lang, check.field, check.stated, currency?.stated)}
+                {check.field === "unit" && check.stated === ""
+                  ? t(lang, "unitNotStated")
+                  : formatFigure(lang, check.field, check.stated, currency?.stated)}
               </td>
               <td className={styles.figure}>
                 {shown.found === null
