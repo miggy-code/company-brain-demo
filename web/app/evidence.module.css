@@ -1,0 +1,346 @@
+/* Claim evidence, inline under an answer. Flat and hairline like the trace; no cards or
+   shadows. Each claim status changes line form as well as colour (DESIGN.md): verified is a
+   solid blue rule, an older version is a dashed blue rule, a mismatch is a dashed rust rule (a failed
+   check), cited-only is a dotted muted rule. */
+
+.toggle {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  margin-left: var(--space-1);
+  padding: 0 var(--space-1);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--ink-2);
+  font: 500 var(--text-xs) / 1.5 var(--font-sans);
+  white-space: nowrap;
+  vertical-align: 0.1em;
+  cursor: pointer;
+}
+
+.toggle:hover {
+  border-color: var(--span);
+}
+
+.toggle[aria-expanded="true"] {
+  background: var(--span-soft);
+  border-color: var(--span);
+}
+
+.toggle[data-status="verified"] {
+  border-style: solid;
+  border-color: var(--span);
+  color: var(--span-ink);
+}
+
+.toggle[data-status="stale"] {
+  border-style: dashed;
+  border-color: var(--span);
+  color: var(--ink-2);
+}
+
+.toggle[data-status="partial"] {
+  border-style: double;
+  border-width: 3px;
+  border-color: var(--span);
+  color: var(--ink-2);
+}
+
+.toggle[data-status="mismatch"] {
+  border-style: dashed;
+  border-color: var(--rust);
+  color: var(--rust-ink);
+}
+
+.toggle[data-status="unchecked"] {
+  border-style: dotted;
+  color: var(--muted);
+}
+
+.glyph {
+  font-family: var(--font-mono);
+}
+
+.panel {
+  margin-top: var(--space-3);
+  padding: var(--space-3) 0 var(--space-3) var(--space-4);
+  border-left: 2px solid var(--span);
+}
+
+.panel[data-status="stale"] {
+  border-left-style: dashed;
+}
+
+.panel[data-status="partial"] {
+  border-left-style: double;
+  border-left-width: 4px;
+}
+
+.panel[data-status="mismatch"] {
+  border-left-style: dashed;
+  border-left-color: var(--rust);
+}
+
+.panel[data-status="unchecked"] {
+  border-left-style: dotted;
+  border-left-color: var(--rule-strong);
+}
+
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-base);
+  font-weight: 650;
+}
+
+.title:focus-visible {
+  outline-offset: 4px;
+}
+
+.status {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--span-ink);
+}
+
+.status[data-status="stale"] {
+  color: var(--ink-2);
+}
+
+.status[data-status="partial"] {
+  color: var(--ink-2);
+}
+
+.status[data-status="mismatch"] {
+  color: var(--rust-ink);
+}
+
+.status[data-status="unchecked"] {
+  color: var(--muted);
+}
+
+.close,
+.again {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--span-ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.explain {
+  margin-top: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  max-width: 70ch;
+}
+
+.scope {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.checks {
+  margin-top: var(--space-3);
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  width: 100%;
+  max-width: 560px;
+}
+
+.checks th,
+.checks td {
+  padding: var(--space-1) var(--space-3) var(--space-1) 0;
+  border-bottom: 1px solid var(--rule);
+  text-align: left;
+  font-weight: 400;
+  vertical-align: baseline;
+}
+
+.checks thead th {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.checks tbody th {
+  color: var(--ink-2);
+}
+
+.figure {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+}
+
+.tableCaption {
+  caption-side: top;
+  padding-bottom: var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  text-align: left;
+}
+
+.role {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+/* A check's outcome, in line form too: matched plain, differing struck in rust, the rest
+   muted (not checked, or not shown because the source changed or is no longer open). */
+.result {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.result[data-result="match"] {
+  color: var(--span-ink);
+}
+
+.result[data-result="differs"] {
+  color: var(--rust-ink);
+  text-decoration: line-through;
+  text-decoration-color: var(--rust);
+}
+
+.result[data-result="unavailable"] {
+  color: var(--rust-ink);
+}
+
+.rows {
+  margin-top: var(--space-3);
+  list-style: none;
+  padding: 0;
+}
+
+.row + .row {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.source {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-sm);
+}
+
+.sourceTitle {
+  font-weight: 600;
+}
+
+.meta {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.newer {
+  margin-top: var(--space-1);
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: var(--text-sm);
+}
+
+.read {
+  margin-top: var(--space-2);
+}
+
+.muted {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+
+.gone {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rust);
+  border-radius: var(--radius);
+  background: var(--rust-soft);
+  color: var(--rust-ink);
+  font-size: var(--text-sm);
+}
+
+.chunk {
+  margin: 0;
+}
+
+.caption {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.cells {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0;
+  margin: var(--space-1) 0 0;
+  border-top: 1px solid var(--rule);
+}
+
+.cell {
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.cell dt {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+
+.cell dd {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.cell[data-mark] dd {
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.25em;
+}
+
+.cell[data-mark="match"] dd {
+  color: var(--span-ink);
+}
+
+.cell[data-mark="differs"] dd {
+  color: var(--rust-ink);
+  text-decoration-style: wavy;
+  text-decoration-color: var(--rust);
+}
+
+.changed {
+  margin-top: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px dashed var(--rule-strong);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+
+.passage {
+  margin: var(--space-1) 0 0;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--rule-strong);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

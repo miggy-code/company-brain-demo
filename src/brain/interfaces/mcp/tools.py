@@ -20,6 +20,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import Literal
 
 from agentgate.audit.panoptes import PanoptesSink
 from agentgate.domain import User
@@ -27,6 +28,7 @@ from agentgate.policy.schema import Effect
 from psycopg import sql
 from pydantic import BaseModel, ConfigDict
 
+from brain.answer.claims import Claim, NewerVersion, check_claims, revision_of
 from brain.answer.pipeline import audience_policy_filter
 from brain.gate.audit import AuditTrail
 from brain.gate.policy import GateError, InvariantError
@@ -150,6 +152,36 @@ class AskOut(_Out):
     sources: list[Source]
     not_found: bool
     language: str
+    # One per sentence, in order: whether its figures are in the row it cites.
+    claims: list[Claim] = []
+
+
+class ChunkDetail(_Out):
+    chunk_id: str
+    item_id: str
+    title: str
+    source: str
+    kind: str
+    item_location: str
+    location: str
+    # The content's hash: the revision a claim was assessed against.
+    revision: str
+    # The version's date.
+    updated: date
+    series: str | None
+    # The newest version of the same document the caller may see now, if newer than this.
+    newer: NewerVersion | None
+    text: str
+
+
+class EvidenceOut(_Out):
+    """`found`: the item still holds exactly the assessed content (perhaps at another row);
+    `changed`: the caller may open the item, but none of it holds that content any more, and
+    nothing of it is returned; `unavailable`: the caller may not open the item, or it does not
+    exist, which read the same (G6)."""
+
+    status: Literal["found", "changed", "unavailable"]
+    chunk: ChunkDetail | None = None
 
 
 @dataclass(frozen=True)
@@ -168,6 +200,23 @@ SELECT i.id, i.title, i.source, i.kind, i.location, i.updated, i.label, i.tags,
 FROM items i JOIN chunks c ON c.item_id = i.id
 WHERE i.id = %(id)s AND {permission}
 ORDER BY c.ord
+"""
+
+_REVISIONS = """
+SELECT i.id, i.title, i.source, i.kind, i.location, i.updated, i.series, i.label, i.tags,
+       i.acl_principals, c.id, c.location, c.body
+FROM items i JOIN chunks c ON c.item_id = i.id
+WHERE i.id = %(id)s AND {permission}
+ORDER BY c.ord
+"""
+
+# The newest later version the caller may see, with the chunk its decision is recorded on.
+_NEWEST_VERSION = """
+SELECT i.id, i.title, i.updated, i.label, i.tags, i.acl_principals, c.id
+FROM items i JOIN chunks c ON c.item_id = i.id AND c.ord = 1
+WHERE i.series = %(series)s AND i.updated > %(updated)s AND {permission}
+ORDER BY i.updated DESC, i.id DESC
+LIMIT 1
 """
 
 _DEALS = """
@@ -245,6 +294,63 @@ class Tools:
                 ),
             )
 
+    def read_revision(self, caller: Caller, item_id: str, revision: str) -> EvidenceOut:
+        """The row or passage a claim was assessed against, found by its content revision in
+        its item (so a reordered row is still found, and an edited one is not), if the caller
+        may see the item now. For the evidence viewer: the same predicate, per-result
+        decision and audit as `read_item`. A newer version is named only after it passes the
+        same predicate and decision."""
+        with self._call(caller) as call:
+            call.audit.question(f"read_revision: {item_id}", [call.principals])
+            permission = permission_clause([call.principals], call.policy)
+            conn = self._opened.conn
+            rows = conn.execute(
+                sql.SQL(_REVISIONS).format(permission=permission), {"id": item_id}
+            ).fetchall()
+            matched = next((r for r in rows if revision_of(r[12]) == revision), None)
+            newer_row = None
+            if matched is not None and matched[6] is not None:
+                newer_row = conn.execute(
+                    sql.SQL(_NEWEST_VERSION).format(permission=permission),
+                    {"series": matched[6], "updated": matched[5]},
+                ).fetchone()
+            shown = [str(r[10]) for r in [matched] if r is not None]
+            shown += [str(newer_row[6])] if newer_row is not None else []
+            permitted = self._opened.searcher.permitted_chunks([call.principals], call.policy)
+            call.audit.retrieval(permitted, shown, call.policy.policy_version)
+            if not rows:
+                # The same for an item the caller may not see as for no item at all (G6).
+                call.audit.tool_result("read_revision", [])
+                return EvidenceOut(status="unavailable")
+            # Saying "changed" says the item is visible: it is decided like any result.
+            decided = matched or rows[0]
+            self._decide(call, str(decided[10]), decided[7], decided[8], decided[9])
+            if matched is None:
+                call.audit.tool_result("read_revision", [])
+                return EvidenceOut(status="changed")
+            newer = None
+            if newer_row is not None:
+                self._decide(call, str(newer_row[6]), newer_row[3], newer_row[4], newer_row[5])
+                newer = NewerVersion(item_id=newer_row[0], title=newer_row[1], updated=newer_row[2])
+            call.audit.tool_result("read_revision", shown)
+            return EvidenceOut(
+                status="found",
+                chunk=ChunkDetail(
+                    chunk_id=matched[10],
+                    item_id=matched[0],
+                    title=matched[1],
+                    source=matched[2],
+                    kind=matched[3],
+                    item_location=matched[4],
+                    location=matched[11],
+                    revision=revision,
+                    updated=matched[5],
+                    series=matched[6],
+                    newer=newer,
+                    text=matched[12],
+                ),
+            )
+
     def deals(
         self,
         caller: Caller,
@@ -313,6 +419,7 @@ class Tools:
                 ],
                 not_found=asked.answer.not_found,
                 language=asked.answer.language,
+                claims=check_claims(asked.answer, asked.hits),
             )
 
     @contextmanager

@@ -30,6 +30,7 @@ import {
   t,
 } from "./i18n";
 import styles from "./demo.module.css";
+import { ClaimedSentences } from "./evidence";
 
 const REPO = "https://github.com/miggy-code/company-brain-demo";
 
@@ -340,6 +341,8 @@ function Waterfall(props: {
   const queuedOpen = trace.rows.some((r) => r.kind === "queued" && r.end === null);
   const rows = trace.rows.filter((r) => !(r.kind === "pending" && queuedOpen));
   const firstName = (id: string) => byId.get(id)?.name.split(" ")[0] ?? id;
+  // Each unshare and restore may change who can open what: open evidence is read again.
+  const accessEpoch = trace.rows.filter((r) => r.kind === "revoked" || r.kind === "restored").length;
 
   return (
     <section className={styles.trace} aria-labelledby="trace-title" aria-busy={trace.running}>
@@ -373,6 +376,7 @@ function Waterfall(props: {
               byId={byId}
               firstName={firstName}
               unshared={trace.unshared}
+              accessEpoch={accessEpoch}
               canUnshare={!trace.running}
               onUnshare={onUnshare}
             />
@@ -392,10 +396,12 @@ function RowView(props: {
   byId: Map<string, Persona>;
   firstName: (id: string) => string;
   unshared: Trace["unshared"];
+  accessEpoch: number;
   canUnshare: boolean;
   onUnshare: (itemId: string, personaId: string) => void;
 }) {
-  const { lang, row, now, pct, byId, firstName, unshared, canUnshare, onUnshare } = props;
+  const { lang, row, now, pct, byId, firstName, unshared, accessEpoch, canUnshare, onUnshare } =
+    props;
 
   if (row.kind === "pending" || row.kind === "queued") {
     const end = row.kind === "queued" && row.end !== null ? row.end : now;
@@ -515,6 +521,7 @@ function RowView(props: {
           lang={lang}
           row={row}
           name={firstName(row.personaId)}
+          accessEpoch={accessEpoch}
           canUnshare={canUnshare && row.phase === "first" && !row.superseded}
           onUnshare={(itemId) => onUnshare(itemId, row.personaId)}
         />
@@ -527,10 +534,11 @@ function AnswerBody(props: {
   lang: Lang;
   row: Extract<Row, { kind: "answer" }>;
   name: string;
+  accessEpoch: number;
   canUnshare: boolean;
   onUnshare: (itemId: string) => void;
 }) {
-  const { lang, row, name, canUnshare, onUnshare } = props;
+  const { lang, row, name, accessEpoch, canUnshare, onUnshare } = props;
   if (row.status !== "ok" || !row.answer) {
     const key = row.status === "refused" ? "refused" : row.status === "budget" ? "budget" : "failed";
     return <p className={styles.failed}>{t(lang, key)}</p>;
@@ -541,20 +549,22 @@ function AnswerBody(props: {
   const grouped = groupSources(row.answer);
   return (
     <>
-      <Clamped lang={lang} long={row.answer.text.length > LONG_ANSWER}>
-        <p className={styles.text} data-struck={row.superseded || undefined}>
-          {grouped.sentences.map((sentence, i) => (
-            <span key={i}>
-              {sentence.text}
-              {sentence.refs.map((n) => (
-                <sup key={n} className={styles.ref}>
-                  {n}
-                </sup>
-              ))}{" "}
-            </span>
-          ))}
-        </p>
-      </Clamped>
+      <ClaimedSentences
+        lang={lang}
+        answer={row.answer}
+        sentences={grouped.sentences}
+        personaId={row.personaId}
+        name={name}
+        accessEpoch={accessEpoch}
+        textClass={styles.text}
+        refClass={styles.ref}
+        struck={row.superseded}
+        wrap={(paragraph) => (
+          <Clamped lang={lang} long={row.answer!.text.length > LONG_ANSWER}>
+            {paragraph}
+          </Clamped>
+        )}
+      />
       {grouped.items.length > 0 && (
         <ol className={styles.sources} aria-label={t(lang, "sources")}>
           {grouped.items.map((item) => (

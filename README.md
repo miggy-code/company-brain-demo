@@ -234,9 +234,19 @@ cd web && npm ci && NEXT_PUBLIC_BRAIN_API_URL=http://127.0.0.1:8000 npm run dev
   5. Every ACL is restored to the fixtures, so the next visitor starts the same.
 
   One lock serves one request at a time, and others queue.
+- **Claim evidence.** Each answer sentence carries a claim check (`AskOut.claims`, from `answer/claims.py`).
+  - **How a figure is checked.** Each figure the sentence states becomes an assertion with a role: a unit's price, a reservation deposit, a deadline or the day it was reserved. One decision ties each assertion to one cited row or passage that holds that role for the same unit. A row's role comes from its column header; prose gets it from a cue word in the same clause ("vence", "precio", "separación de"). Every check, the verdict, the highlighted cell and the source revision come from that decision. A document's update date is never read as a business date, and a deposit of USD 3,000 never verifies a price of USD 3,000.
+  - **Verdicts:**
+    - `verified`: every figure matched in its role;
+    - `stale`: matched, but a newer version of the document was among what the persona was given;
+    - `partial`: some figures matched and the rest could not be checked;
+    - `mismatch`: the source about the same unit holds another value, or the only cited row is another unit's;
+    - `unchecked`: nothing could be compared, so the sentence counts as cited only.
+  - **Nothing is dropped.** A partly supported answer keeps every sentence, each marked.
+  - **The viewer.** A toggle after each sentence opens the check and the source inline, from the keyboard (Esc closes). It reads `POST /api/evidence` by item and content revision every time it opens, and again after each unshare and restore. The read runs as the persona on a run of its own, through the same permission predicate, re-decision and audit as `read_item`, and a newer version is named only after its own decision. The reply is `found` (the same content, even if its row moved), `changed` (edited since the answer: nothing of it is returned) or `unavailable` (no access, or no such item, worded the same). The source's values and the check results are shown only while the content is `found`.
 - **Measured, not claimed.** On a laptop run (2026-11-26 and 2026-11-29, BGE index, mock model, through the real `brain web`), unsharing the Mirador price list from Lucía was forgotten in 0.24 to 0.26 s, and the database applied it in 0.24 to 0.25 s. Her new answer came from the July price list, which she still holds. A warm persona answer takes about 1.4 s.
 - **Abuse limits:**
-  - per visitor: 16 persona answers per 10 minutes and 60 per day, and 2 unshares per 10 minutes;
+  - per visitor: 16 persona answers per 10 minutes and 60 per day, 2 unshares per 10 minutes, and 60 evidence reads per 10 minutes;
   - questions of 3 to 300 characters, 1 to 4 personas, 4 KB bodies;
   - at most 4 waiting requests;
   - CORS for the page's origin only, and error bodies that never echo input;
@@ -254,12 +264,12 @@ Hosting (Vercel for the page, Cloud Run for the backend, Neon for Postgres) is p
 | `src/brain/sim/` | The company simulator: storyline, seeded background, replay, digests |
 | `src/brain/search/` | The permission predicate, BM25F + vector search, fusion, rerank |
 | `src/brain/gate/` | The only code that talks to agentgate and Panoptes: policy, model proxy runs (per question, and on the long-running proxy), audit |
-| `src/brain/answer/` | Prompt, model clients, citation enforcement, the question pipeline |
+| `src/brain/answer/` | Prompt, model clients, citation enforcement, claim-to-source checks, the question pipeline |
 | `src/brain/evals/` | Permission suite, golden set, ablations, grader, metrics, reports, the mock provider (relevance, echo, obey) |
 | `reports/` | Dated eval reports (JSON with every attempt, and a markdown table) |
 | `src/brain/redteam/` | Leak suite: scenarios, non-interference variants, runner, report, baseline, and the run over MCP |
 | `src/brain/interfaces/mcp/` | The MCP server: the four tools and the stdio transport |
-| `src/brain/interfaces/web/` | The persona demo's API (`brain web`): persona signer, ask and unshare episodes, visitor limits |
+| `src/brain/interfaces/web/` | The persona demo's API (`brain web`): persona signer, ask and unshare episodes, claim evidence, visitor limits |
 | `web/` | The persona demo page (Next.js) |
 | `deploy/` | The persona demo's container, deploy script and runbook (not deployed) |
 | `businesses/casa-prado/` | The synthetic business: config, people, items, agentgate policy, eval sets |
@@ -276,4 +286,5 @@ Hosting (Vercel for the page, Cloud Run for the backend, Neon for Postgres) is p
 - Policy narrowing works by enumerating the business's distinct (label, tags) combinations through agentgate's engine. This is a temporary workaround until agentgate can compile a policy into a query predicate.
 - Audiences (several people who will see one answer) and threads exist in the pipeline and the leak suite; no interface uses them yet.
 - There are no real connectors. Week 0 comes from fixtures; later changes come from the simulated source through the change feed. The feed is polled, not pushed.
+- Claim checks compare figures only (unit, amount, currency, date) in four roles, by pattern, in Spanish and English. Roles come from column headers and same-clause cue words; a figure with no cue, a deal's "Monto" or a sentence naming two units is left unchecked rather than guessed. They do not judge the rest of a sentence (a status such as "separado", or a name), and figures written in words are not read. The fixtures carry no separate effective dates; a row's version date is its document's last update and is never compared with a stated date.
 - Version links (`series`) are set by the synthetic data. Detecting them in real data is a later unit (owner admin), measured against these links.

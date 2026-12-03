@@ -67,6 +67,59 @@ const copy = {
     source: "Código y pruebas",
     seconds: "{n} s",
     minutes: "{n} min",
+    claimVerified: "verificada",
+    claimStale: "versión anterior",
+    claimMismatch: "no coincide",
+    claimUnchecked: "solo citada",
+    claimPartial: "en parte",
+    explainPartial:
+      "Algunas cifras están en la fuente con el mismo papel; otras no se pudieron comprobar. La oración no está verificada.",
+    rolePrice: "precio",
+    roleDeposit: "separación",
+    roleDeadline: "vencimiento",
+    roleReservedOn: "fecha de separación",
+    resultUnchecked: "sin comprobar",
+    resultLoading: "comprobando…",
+    resultChanged: "la fuente cambió",
+    resultUnavailable: "no disponible",
+    checkedWhen: "Comprobado contra la fuente tal como estaba al responder.",
+    evidenceSource: "Fuente {n}",
+    evidenceChanged:
+      "Esta fuente cambió después de la respuesta: la comprobación ya no la describe, así que no se muestra.",
+    evidenceMoved: "La fila se movió desde la respuesta; ahora está en {location}.",
+    claimToggle: "Evidencia de la oración {n}: {status}",
+    evidenceTitle: "Evidencia de la oración {n}",
+    explainVerified:
+      "Cada cifra de la oración está en la fila o el pasaje que cita, con el mismo papel (precio, separación, fecha).",
+    explainStale:
+      "Las cifras están en la fila citada, pero es una versión anterior del documento.",
+    explainMismatch:
+      "La fuente sobre la misma unidad dice otra cosa para alguna cifra, o la fila citada es de otra unidad. Revisa la fuente antes de usarla.",
+    explainUnchecked:
+      "La oración cita una fuente, pero ninguna cifra se pudo comparar con una fuente que la tenga con el mismo papel. La cita sola no la verifica.",
+    checkedScope: "Se comparan unidad, monto, moneda y fecha con la misma fila; el resto del texto no.",
+    fieldUnit: "Unidad",
+    fieldAmount: "Monto",
+    fieldCurrency: "Moneda",
+    fieldDate: "Fecha",
+    colField: "Dato",
+    colStated: "La oración dice",
+    colFound: "La fuente dice",
+    colResult: "Resultado",
+    matches: "coincide",
+    differs: "no coincide",
+    versionOf: "versión del {date}",
+    newerVersion: "Hay una versión más reciente: «{title}», del {date}.",
+    evidenceChecking: "Comprobando el acceso de {name}…",
+    evidenceLive: "Leída ahora como {name}.",
+    evidenceGone:
+      "{name} no puede abrir esta fuente ahora: se retiró su acceso o ya no existe.",
+    citedRow: "Fila citada",
+    citedPassage: "Pasaje citado",
+    checkedCell: "comprobado",
+    checkAgain: "Volver a comprobar",
+    evidenceRateLimited: "Llegaste al límite de lecturas de evidencia. Intenta de nuevo en unos minutos.",
+    close: "Cerrar",
   },
   en: {
     banner:
@@ -128,6 +181,57 @@ const copy = {
     source: "Code and tests",
     seconds: "{n} s",
     minutes: "{n} min",
+    claimVerified: "checked",
+    claimStale: "older version",
+    claimMismatch: "doesn't match",
+    claimUnchecked: "cited only",
+    claimPartial: "partly checked",
+    explainPartial:
+      "Some figures are in the source in the same role; others could not be checked. The sentence is not verified.",
+    rolePrice: "price",
+    roleDeposit: "deposit",
+    roleDeadline: "deadline",
+    roleReservedOn: "reserved on",
+    resultUnchecked: "not checked",
+    resultLoading: "checking…",
+    resultChanged: "source changed",
+    resultUnavailable: "not available",
+    checkedWhen: "Checked against the source as it was when the answer was given.",
+    evidenceSource: "Source {n}",
+    evidenceChanged:
+      "This source changed after the answer: the check no longer describes it, so it isn't shown.",
+    evidenceMoved: "The row moved since the answer; it is now at {location}.",
+    claimToggle: "Evidence for sentence {n}: {status}",
+    evidenceTitle: "Evidence for sentence {n}",
+    explainVerified:
+      "Every figure in the sentence is in the row or passage it cites, in the same role (price, deposit, date).",
+    explainStale: "The figures are in the cited row, but it is an older version of the document.",
+    explainMismatch:
+      "The source about the same unit says something else for a figure, or the cited row is another unit's. Check the source before using it.",
+    explainUnchecked:
+      "The sentence cites a source, but none of its figures could be compared with a source holding it in the same role. The citation alone doesn't verify it.",
+    checkedScope: "Unit, amount, currency and date are compared with the same row; the rest of the text is not.",
+    fieldUnit: "Unit",
+    fieldAmount: "Amount",
+    fieldCurrency: "Currency",
+    fieldDate: "Date",
+    colField: "Field",
+    colStated: "Sentence says",
+    colFound: "Source says",
+    colResult: "Result",
+    matches: "matches",
+    differs: "differs",
+    versionOf: "version of {date}",
+    newerVersion: "A newer version exists: “{title}”, of {date}.",
+    evidenceChecking: "Checking {name}'s access…",
+    evidenceLive: "Read just now as {name}.",
+    evidenceGone: "{name} can't open this source now: their access was withdrawn or it no longer exists.",
+    citedRow: "Cited row",
+    citedPassage: "Cited passage",
+    checkedCell: "checked",
+    checkAgain: "Check again",
+    evidenceRateLimited: "You reached the evidence limit. Try again in a few minutes.",
+    close: "Close",
   },
 } as const;
 
@@ -157,6 +261,34 @@ export function formatDate(lang: Lang, iso: string): string {
     year: "numeric",
     timeZone: "UTC",
   }).format(new Date(`${iso}T00:00:00Z`));
+}
+
+/** A checked figure as the sentence states it: an amount ("189500.00"), a date
+ * ("2026-11-25", or "--11-25" without its year) or a unit, as is. */
+export function formatFigure(
+  lang: Lang,
+  field: "unit" | "amount" | "currency" | "date",
+  value: string,
+  currency?: string | null,
+): string {
+  const locale = lang === "es" ? "es-PE" : "en-US";
+  if (field === "amount") {
+    const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 }).format(
+      Number(value),
+    );
+    return currency ? `${currency} ${number}` : number;
+  }
+  if (field === "date") {
+    const yearless = value.startsWith("--");
+    const iso = yearless ? `2000${value.slice(1)}` : value;
+    return new Intl.DateTimeFormat(locale, {
+      day: "numeric",
+      month: "short",
+      ...(yearless ? {} : { year: "numeric" }),
+      timeZone: "UTC",
+    }).format(new Date(`${iso}T00:00:00Z`));
+  }
+  return value;
 }
 
 export function joinNames(lang: Lang, names: string[]): string {
