@@ -32,13 +32,78 @@ export type Source = {
   updated: string;
 };
 
+export type ClaimStatus = "verified" | "stale" | "partial" | "mismatch" | "unchecked";
+export type ClaimField = "unit" | "amount" | "currency" | "date";
+export type ClaimRole = "price" | "deposit" | "deadline" | "reserved_on";
+export type CheckResult = "match" | "differs" | "unchecked";
+
+/** One figure the sentence states, in a role, decided against one cited chunk (and, for a
+ * row, one column of it). `found` is what that chunk held when the answer was checked. */
+export type FieldCheck = {
+  field: ClaimField;
+  role: ClaimRole | null;
+  stated: string;
+  found: string | null;
+  result: CheckResult;
+  chunk_id: string | null;
+  cell: string | null;
+};
+
+export type NewerVersion = { item_id: string; title: string; updated: string };
+
+/** A row or passage a claim was decided against, as it was then: `revision` is its content's
+ * hash, which the viewer asks for, so it shows only exactly what was checked. */
+export type ClaimEvidence = {
+  chunk_id: string;
+  item_id: string;
+  title: string;
+  location: string;
+  revision: string;
+  updated: string;
+  series: string | null;
+  newer: NewerVersion | null;
+};
+
+export type Claim = {
+  sentence: number;
+  kind: "price" | "reservation" | "other";
+  status: ClaimStatus;
+  checks: FieldCheck[];
+  evidence: ClaimEvidence[];
+};
+
 export type AskOut = {
   text: string;
   sentences: { text: string; citations: string[] }[];
   sources: Source[];
   not_found: boolean;
   language: string;
+  // One per sentence. Missing from a backend older than the claim checks.
+  claims?: Claim[];
 };
+
+/** A cited chunk, read again as the persona (`POST /api/evidence`). */
+export type ChunkDetail = {
+  chunk_id: string;
+  item_id: string;
+  title: string;
+  source: string;
+  kind: string;
+  item_location: string;
+  location: string;
+  revision: string;
+  updated: string;
+  series: string | null;
+  newer: NewerVersion | null;
+  text: string;
+};
+
+/** `found`: the same content (perhaps at another row now); `changed`: the persona may open
+ * the item but that content is gone, and none of it is sent; `unavailable`: the persona may
+ * not open it, or it does not exist. */
+export type EvidenceOut =
+  | { status: "found"; chunk: ChunkDetail }
+  | { status: "changed" | "unavailable"; chunk: null };
 
 export type Status = "ok" | "refused" | "budget" | "error";
 
@@ -76,6 +141,27 @@ export async function getPersonas(signal?: AbortSignal): Promise<PersonasOut> {
   const response = await fetch(`${API_URL}/api/personas`, { signal });
   if (!response.ok) throw new Refused(response.status, null);
   return (await response.json()) as PersonasOut;
+}
+
+/** The content a claim was checked against (`itemId` at `revision`), if `personaId` may
+ * open it now. Access is checked on every call, never answered from a copy. */
+export async function getEvidence(
+  personaId: string,
+  itemId: string,
+  revision: string,
+  signal?: AbortSignal,
+): Promise<EvidenceOut> {
+  const response = await fetch(`${API_URL}/api/evidence`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ persona_id: personaId, item_id: itemId, revision }),
+    signal,
+  });
+  if (!response.ok) {
+    const retry = Number(response.headers.get("retry-after"));
+    throw new Refused(response.status, Number.isFinite(retry) && retry > 0 ? retry : null);
+  }
+  return (await response.json()) as EvidenceOut;
 }
 
 export type AskBody = { question: string; personas: string[] };

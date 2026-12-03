@@ -2,7 +2,9 @@
 
 - `GET /api/health`, `GET /api/personas`;
 - `POST /api/ask` and `POST /api/unshare`, answered as Server-Sent Events, one event per step
-  as it happens, then `done`.
+  as it happens, then `done`;
+- `POST /api/evidence`: the row or passage a claim was assessed against, by item and content
+  revision, read again as the persona (JSON: found, changed or unavailable).
 
 The browser sends persona ids, never an identity token: the backend signs each persona's
 assertion itself (`personas.py`). There are no cookies or credentials. CORS admits only the
@@ -29,6 +31,7 @@ from fastapi.sse import EventSourceResponse, ServerSentEvent
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from brain.interfaces.mcp.tools import EvidenceOut
 from brain.interfaces.web.demo import (
     MAX_ANSWERS,
     MAX_PERSONAS,
@@ -37,7 +40,7 @@ from brain.interfaces.web.demo import (
     Copy,
 )
 from brain.interfaces.web.limits import RateLimiter, Window, client_ip
-from brain.interfaces.web.service import DemoService, Event, Failed
+from brain.interfaces.web.service import Busy, DemoService, Event, Failed
 from brain.search.query import PIPELINES, PRODUCTION, Ranking
 from brain.tenancy.config import Slug
 
@@ -61,6 +64,9 @@ class WebSettings:
     answers_per_day: int = 60
     unshares_per_10_min: int = 2
     unshares_per_day: int = 10
+    # Evidence reads: no model call, but each is a run, an audit record and the demo's lock.
+    evidence_per_10_min: int = 60
+    evidence_per_day: int = 300
     max_body_bytes: int = 4096
 
 
@@ -100,6 +106,15 @@ class AskIn(BaseModel):
 class UnshareIn(AskIn):
     item_id: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=200)]
     persona_id: Slug
+
+
+class EvidenceIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    persona_id: Slug
+    item_id: Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=200)]
+    # The content hash the claim was assessed against (`ClaimEvidence.revision`).
+    revision: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 
 
 class PersonaOut(BaseModel):
@@ -150,6 +165,10 @@ def create_app(service: DemoService, settings: WebSettings) -> FastAPI:
             "unshares": (
                 Window(settings.unshares_per_10_min, TEN_MINUTES),
                 Window(settings.unshares_per_day, DAY),
+            ),
+            "evidence": (
+                Window(settings.evidence_per_10_min, TEN_MINUTES),
+                Window(settings.evidence_per_day, DAY),
             ),
         }
     )
@@ -234,6 +253,15 @@ def create_app(service: DemoService, settings: WebSettings) -> FastAPI:
                 body.question, body.personas, pipelines=body.pipelines, cancelled=cancelled
             )
         )
+
+    @app.post("/api/evidence")
+    def evidence(body: EvidenceIn, request: Request) -> EvidenceOut:
+        known([body.persona_id])
+        charge(request, {"evidence": 1})
+        try:
+            return service.evidence(body.persona_id, body.item_id, body.revision)
+        except Busy:
+            raise HTTPException(status_code=503, detail="busy") from None
 
     @app.post("/api/unshare", response_class=EventSourceResponse)
     def unshare(body: Annotated[UnshareIn, Depends(checked_unshare)]) -> Iterator[ServerSentEvent]:

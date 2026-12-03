@@ -44,7 +44,7 @@ from brain.ingest.index import require_week_zero
 from brain.ingest.items import load_items
 from brain.ingest.sync import Applier, ItemAcl
 from brain.ingest.worker import run_worker
-from brain.interfaces.mcp.tools import AskOut, Tools, VerifiedCaller
+from brain.interfaces.mcp.tools import AskOut, EvidenceOut, Tools, VerifiedCaller
 from brain.interfaces.web.demo import DemoConfig, load_demo
 from brain.interfaces.web.personas import PersonaSigner
 from brain.runtime import ModelMode, OpenBusiness, open_business, serve_runs
@@ -144,6 +144,10 @@ class Failed(_Event):
 
 
 Event = Queued | PersonaAnswer | Revoked | Forgotten | Restored | Failed
+
+
+class Busy(Exception):
+    """The demo was not free in time for a request that does not stream."""
 
 
 class DemoService:
@@ -274,6 +278,26 @@ class DemoService:
                 finally:
                     restored = self._restore(feed)
             yield Restored(items=restored)
+
+    def evidence(self, persona_id: str, item_id: str, revision: str) -> EvidenceOut:
+        """The content a claim was assessed against, read as the persona now, on a run of its
+        own: access is checked again on every read, so after an unshare (or as another
+        persona) it is unavailable, the same as an item that never existed; after an edit it
+        is changed, with nothing of it returned. Waits its turn like an ask, so it never sees
+        another visitor's episode half done; raises Busy if not served in time."""
+        with self._turn() as waited:
+            for event in waited:
+                if isinstance(event, Failed):
+                    raise Busy
+            person = self.persona(persona_id)
+            if person is None:
+                return EvidenceOut(status="unavailable")
+            caller = VerifiedCaller(token=self.signer.assertion(person), person_id=person.id)
+            try:
+                return self._tools.read_revision(caller, item_id, revision)
+            except AccessRefused as exc:
+                log.warning("%s: evidence refused (%s)", persona_id, exc.reason)
+                return EvidenceOut(status="unavailable")
 
     def reconcile(self) -> int:
         """Every item's ACL back to the fixtures (at start, after a crash mid-episode)."""
